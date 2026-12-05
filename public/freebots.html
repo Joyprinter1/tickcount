@@ -142,7 +142,7 @@ document.addEventListener('click',async e=>{
     if(r.status===403){toast('This premium bot is locked right now.');load();return;}
     if(!r.ok)throw 0;
     const xml=await r.text();
-    if(EMBEDDED){window.parent.postMessage({type:'tickdesk:loadbot',name:bot.name,xml:xml},window.location.origin);toast('Opening Deriv bot builder…');}
+    if(EMBEDDED){window.parent.postMessage({type:'tickdesk:loadbot',name:bot.name,xml:xml,locked:bot.canSave!==true},window.location.origin);toast('Opening Deriv bot builder…');}
     else{toast('Open this on joytrader.site to load the bot.');setTimeout(()=>{window.location.href='/#free_bots';},900);}
   }catch(err){toast('Could not get that bot. Try again.');}
   finally{b.disabled=false;}

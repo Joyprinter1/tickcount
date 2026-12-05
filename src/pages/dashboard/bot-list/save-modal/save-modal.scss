@@ -177,3 +177,9 @@ div.radio-group {
         }
     }
 }
+
+// On phones the floating "Powered by Netlify" badge covers the bottom-right of the screen,
+// so lift the Cancel / Save buttons above it.
+.save-modal__wrapper .modal__footer {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+}

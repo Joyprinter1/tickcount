@@ -49,7 +49,7 @@ const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
-    const { dashboard, load_modal, run_panel, quick_strategy, summary_card, blockly_store } = useStore();
+    const { dashboard, load_modal, run_panel, quick_strategy, summary_card, blockly_store, save_modal } = useStore();
     const { is_loading } = blockly_store;
     const {
         active_tab,
@@ -352,6 +352,8 @@ const AppWrapper = observer(() => {
                 }
                 try {
                     await quick_strategy.loadBotXml(data.xml, String(data.name || 'Free bot'));
+                    // Free bots the owner did not allow clients to save/download: lock Save in the builder
+                    save_modal.setLocked(data.locked === true);
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error(e);

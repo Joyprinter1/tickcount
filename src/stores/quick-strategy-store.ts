@@ -335,6 +335,7 @@ export default class QuickStrategyStore implements IQuickStrategyStore {
     };
 
     loadSignal = async (signal: TTickdeskSignal) => {
+        this.root_store.save_modal.setLocked(false);
         const tradetype = signal.tradetype === 'higherlower' ? 'higherlower' : SIGNAL_TRADE_TYPES[signal.contract];
         if (!tradetype) throw new Error(`Unsupported contract ${signal.contract}`);
         const has_prediction = tradetype === 'overunder' || tradetype === 'matchesdiffers';

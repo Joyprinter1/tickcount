@@ -23,6 +23,8 @@ type IOnConfirmProps = {
 
 interface ISaveModalStore {
     is_save_modal_open: boolean;
+    is_locked: boolean;
+    setLocked: (locked: boolean) => void;
     button_status: { [key: string]: string } | number;
     bot_name: { [key: string]: string } | string;
     toggleSaveModal: () => void;
@@ -40,6 +42,8 @@ export default class SaveModalStore implements ISaveModalStore {
     constructor(root_store: RootStore) {
         makeObservable(this, {
             is_save_modal_open: observable,
+            is_locked: observable,
+            setLocked: action.bound,
             button_status: observable,
             bot_name: observable,
             toggleSaveModal: action.bound,
@@ -56,7 +60,18 @@ export default class SaveModalStore implements ISaveModalStore {
     button_status = button_status.NORMAL;
     bot_name = '';
 
+    // true while a Free bot the owner did not allow clients to save is open in the builder
+    is_locked = false;
+
+    setLocked = (locked: boolean): void => {
+        this.is_locked = locked;
+    };
+
     toggleSaveModal = (): void => {
+        if (this.is_locked && !this.is_save_modal_open) {
+            window.alert('Saving is turned off for this bot. You can run it, but not download it.');
+            return;
+        }
         if (!this.is_save_modal_open) {
             this.setButtonStatus(button_status.NORMAL);
         }
@@ -132,6 +147,7 @@ export default class SaveModalStore implements ISaveModalStore {
     };
 
     onConfirmSave = async ({ is_local, save_as_collection, bot_name }: IOnConfirmProps) => {
+        if (this.is_locked) return;
         const { load_modal, dashboard, google_drive } = this.root_store;
         const { loadStrategyToBuilder, selected_strategy } = load_modal;
         const { active_tab } = dashboard;

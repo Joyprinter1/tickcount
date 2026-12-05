@@ -163,6 +163,7 @@ input[type=file]{width:100%;padding:10px;border:1px dashed var(--line);border-ra
       <label for="desc">Short description (optional)</label><textarea id="desc" maxlength="160" placeholder="One line that appears on the card"></textarea>
       <div class="row" style="margin-top:10px"><div><label style="margin-top:0">Card colour</label><input type="color" id="accent" value="#f2b544"></div>
         <div style="display:flex;align-items:center;gap:10px"><div class="lbl" style="text-align:right">Allow people to load it<br>right after upload</div><div class="sw"><input type="checkbox" id="dl"><span></span></div></div></div>
+      <div class="row" style="margin-top:10px"><div class="lbl">Let clients save the file<br>(download it from the bot builder)</div><div class="sw"><input type="checkbox" id="sv"><span></span></div></div>
       <div class="row" style="margin-top:10px"><div class="lbl">Keep it in my bot store as a draft<br>(hidden from the site until you publish it)</div><div class="sw"><input type="checkbox" id="draft"><span></span></div></div>
       <p class="msg" id="umsg"></p>
       <button class="btn" id="up">Upload bot</button>
@@ -236,6 +237,7 @@ async function refresh(){
     $('#count').textContent='('+j.bots.length+')';
     $('#list').innerHTML=j.bots.length?j.bots.map(b=>'<div class="bot" data-id="'+b.id+'"><span class="dot" style="background:'+esc(b.accent)+'"></span><div class="info"><b>'+esc(b.name)+(b.published===false?' <span class="pill">Draft</span>':'')+'</b><small>'+esc(b.category)+' &middot; '+Math.round((b.size||0)/1024)+' KB</small></div>'+
       '<div><label class="sw" style="margin:0"><input type="checkbox" data-t="'+b.id+'" '+(b.downloadable?'checked':'')+' aria-label="Allow loading '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.downloadable?'Open':'Locked')+'</div></div>'+
+      '<div><label class="sw" style="margin:0"><input type="checkbox" data-s="'+b.id+'" '+(b.canSave?'checked':'')+' aria-label="Let clients save '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.canSave?'Can save':'No save')+'</div></div>'+
       '<button class="btn sec sm" data-img="'+b.id+'">Picture</button> <button class="btn sec sm" data-pub="'+b.id+'" data-to="'+(b.published===false?'1':'0')+'">'+(b.published===false?'Publish':'Hide')+'</button> <button class="btn bad sm" data-d="'+b.id+'">Delete</button></div>').join(''):'<p class="muted">No bots yet. Upload your first one above.</p>';
   }catch(e){msg($('#lmsg'),e.message);}
 }
@@ -261,12 +263,14 @@ $('#up').onclick=async()=>{
   try{
     const xml=await f.text();
     const image=$('#img').files[0]?await shrink($('#img').files[0],900):undefined;
-    await api('POST','bots',{image,name:$('#name').value,category:$('#cat').value,description:$('#desc').value,accent:$('#accent').value,downloadable:$('#dl').checked,published:!$('#draft').checked,xml});
+    await api('POST','bots',{image,name:$('#name').value,category:$('#cat').value,description:$('#desc').value,accent:$('#accent').value,downloadable:$('#dl').checked,canSave:$('#sv').checked,published:!$('#draft').checked,xml});
     msg($('#umsg'),'Uploaded. It now shows on the Free bots page.',true);
     $('#file').value='';$('#img').value='';$('#name').value='';$('#desc').value='';await refresh();
   }catch(e){msg($('#umsg'),e.message);}finally{$('#up').disabled=false;}
 };
 $('#list').addEventListener('change',async e=>{
+  const sid=e.target.dataset.s;
+  if(sid){try{await api('PATCH','bots/'+sid,{canSave:e.target.checked});await refresh();}catch(err){msg($('#lmsg'),err.message);e.target.checked=!e.target.checked;}return;}
   const id=e.target.dataset.t;if(!id)return;
   try{await api('PATCH','bots/'+id,{downloadable:e.target.checked});await refresh();}catch(err){msg($('#lmsg'),err.message);e.target.checked=!e.target.checked;}
 });
