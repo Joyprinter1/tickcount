@@ -581,6 +581,7 @@ const mk={};MARKETS.forEach(m=>{mk[m.key]={digits:[],pip:PIP[symOf(m)]||2};});
 const digitOf=(q,pip)=>{const s=Number(q).toFixed(pip);return +s[s.length-1];};
 
 let feed='connecting';
+const holdSig={};
 let tab='signals';
 let sigTab=set.sigTab;
 let anaKey='R_25',anaN=100;
@@ -939,7 +940,9 @@ function paintCard(key){
   c.arc.style.strokeDashoffset=(RING*(1-prog)).toFixed(1);
   const trig=ev.signal&&ev.trigger.indexOf(last)>=0;
   c.el.className='card '+sigTab+(ev.signal?' sig':'')+(trig?' hit':'');
-  c.el.style.order=ev.signal?0:1;
+  // A card that showed a signal stays at the top for 20 seconds, so cards do not hop up and down on every tick.
+  const nowT=Date.now();if(ev.signal)holdSig[sigTab+key]=nowT+20000;
+  c.el.style.order=(ev.signal||nowT<(holdSig[sigTab+key]||0))?0:1;
   const nm=ctName(ev.ct,ev.b);
   if(ev.signal){
     c.state.textContent=trig?'ENTER NOW':'WAIT TO ENTER';
