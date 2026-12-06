@@ -202,6 +202,20 @@ function rowHtml(r,i){
   return '<div class="mk"><span class="dot'+(Date.now()-(r.m.last||0)>20000?" off":"")+'"></span><div class="nm">'+r.m.name+'</div><div class="sy">'+r.m.sym+'</div><div class="mid"><div class="ring" style="--v:'+pct+'"><i>'+(ready?Math.round(c.share)+"%":c.n)+'</i></div>'+mid+'</div><div class="chips">'+chips+'</div>'
    +(ready?'<button type="button" class="p" data-i="'+i+'">Trade now</button>':'')+'</div>';
 }
+var mkIdx={};MK.forEach(function(x,i){mkIdx[x[1]]=i});
+/* Cards keep a fixed market order so they do not jump around. A card only moves between "ready" and "not ready",
+   and the short "not ready" list is refreshed every 10 seconds instead of every second. */
+var restHold={};
+function stableRows(kind,rows,isGood,score,limit,keyOf){
+  var now=Date.now(),h=restHold[kind]||(restHold[kind]={at:0,keys:[]});
+  var idx=function(r){return mkIdx[r.m.sym]*2+(r.par||0)};
+  var good=rows.filter(isGood).sort(function(a,b){return idx(a)-idx(b)});
+  var rest=rows.filter(function(r){return !isGood(r)});
+  if(!h.keys.length||now-h.at>=10000){h.at=now;h.keys=rest.slice().sort(function(a,b){return score(b)-score(a)}).slice(0,limit).map(keyOf)}
+  var map={};rest.forEach(function(r){map[keyOf(r)]=r});
+  var shown=h.keys.map(function(k){return map[k]}).filter(Boolean).sort(function(a,b){return idx(a)-idx(b)});
+  return{good:good,rest:shown,restAll:rest};
+}
 var order=null,orderAt=0;
 function draw(force){
   if(set.type==="rv")return;
@@ -216,7 +230,7 @@ function draw(force){
   if(force||!order||now-orderAt>=(+set.spd)){
     var rows=MK.filter(function(x){return live[x[1]]}).map(function(x){return live[x[1]]});
     rows.sort(function(a,b){return a.c.p-b.c.p});
-    order={S:rows.filter(function(r){return r.c.ok}).map(function(r){return r.m.sym}),W:rows.filter(function(r){return !r.c.ok}).map(function(r){return r.m.sym})};
+    order={S:rows.filter(function(r){return r.c.ok}).map(function(r){return r.m.sym}).sort(function(a,b){return mkIdx[a]-mkIdx[b]}),W:rows.filter(function(r){return !r.c.ok}).map(function(r){return r.m.sym}).sort(function(a,b){return mkIdx[a]-mkIdx[b]}),top:(rows.filter(function(r){return r.c.ok})[0]||rows.filter(function(r){return r.c.n>=15})[0]||{m:{}}).m.sym};
     orderAt=now;
   }
   var S=order.S.map(function(y){return live[y]}),W=order.W.map(function(y){return live[y]});
@@ -225,7 +239,7 @@ function draw(force){
   $("nS").textContent=S.length;$("nW").textContent=W.length;
   $("strong").innerHTML=S.length?S.map(function(r,i){return rowHtml(r,i)}).join(""):'<div class="empty">No market has reached the chosen strength yet. Scanning continues, and markets appear here automatically.</div>';
   $("waiting").innerHTML=W.length?W.map(function(r,i){return rowHtml(r,S.length+i)}).join(""):'<div class="empty">Nothing waiting.</div>';
-  var top=S[0]||W.filter(function(r){return r.c.n>=15})[0];
+  var top=live[order.top]&&(S.indexOf(live[order.top])>=0||live[order.top].c.n>=15)?live[order.top]:(S[0]||W.filter(function(r){return r.c.n>=15})[0]);
   $("best").className=top?"":"empty";
   $("best").innerHTML=top?'<div class="pick">'+top.c.pick+'</div><div><b>'+top.m.name+'</b> <span class="tag '+(top.c.shownStrong?"s":"w")+'">'+(top.c.shownStrong?"Strong":"Waiting")+'</span></div><div class="muted">'+top.c.share.toFixed(0)+'% of '+top.c.n+' ticks · by luck '+luck(top.c.p)+'</div><div class="row" style="margin-top:8px"><button type="button" class="p" data-i="0">Trade now</button></div>':"Scanning…";
 }
@@ -264,8 +278,8 @@ function drawPT(force){
     [0,1].forEach(function(par){
       if(set.ptMode==="even"&&par!==0)return;if(set.ptMode==="odd"&&par!==1)return;
       var su=ptSetup(m,par);rows.push({m:m,par:par,su:su})})});
-  var good=rows.filter(function(r){return r.su.ready}).sort(function(a,b){return b.su.share-a.su.share});
-  var rest=rows.filter(function(r){return !r.su.ready}).sort(function(a,b){return b.su.ok-a.su.ok||b.su.share-a.su.share});
+  var sr=stableRows("pt",rows,function(r){return r.su.ready},function(r){return r.su.ok*1000+r.su.share},8,function(r){return r.m.sym+"|"+r.par});
+  var good=sr.good,rest=sr.rest;
   ptShown=good.concat(rest);
   function card(r,i){
     var su=r.su,nm=r.par?"Odd":"Even",m=r.m,last=m.d[m.d.length-1],hit=su.ready&&last===su.green,pp=m.pp&&m.pp.res[r.par]||{n:0,w:0};
@@ -276,7 +290,7 @@ function drawPT(force){
      +'<div class="dgs">'+digs+'</div>'+(su.ready?'<button type="button" class="p" data-p="'+i+'">Trade now ('+nm+' · 3 ticks)</button>':'')+'</div>';
   }
   $("ptList").innerHTML=(good.length?'<h2 style="margin-top:12px">Ready ('+good.length+')</h2>'+good.map(function(r,i){return card(r,i)}).join(""):'<div class="empty" style="margin-top:10px">No market is ready yet. The scan continues and ready markets appear here.</div>')
-    +(rest.length?'<h2 style="margin-top:14px">Not ready ('+rest.length+')</h2>'+rest.slice(0,8).map(function(r,i){return card(r,good.length+i)}).join(""):"");
+    +(rest.length?'<h2 style="margin-top:14px">Not ready ('+rest.length+')</h2>'+rest.map(function(r,i){return card(r,good.length+i)}).join(""):"");
 }
 var ptShown=[];
 document.body.addEventListener("click",function(e){var b=e.target.closest("button[data-p]");if(!b)return;var r=ptShown[+b.dataset.p];if(r)tradePT(r)});
@@ -304,9 +318,9 @@ function drawMR(force){
   var now=Date.now();if(!force&&now-lastDraw<900)return;lastDraw=now;
   var rows=[];
   MK.forEach(function(x){if(/^JD/.test(x[1]))return;var m=st[x[1]];if(m.d.length<30)return;rows.push({m:m,su:mrPick(m)})});
-  var good=rows.filter(function(r){return r.su.ready}).sort(function(a,b){return b.su.list[b.su.pick].up-a.su.list[a.su.pick].up});
-  var rest=rows.filter(function(r){return !r.su.ready}).sort(function(a,b){return(b.su.pick>=0?b.su.list[b.su.pick].up:-99)-(a.su.pick>=0?a.su.list[a.su.pick].up:-99)});
-  mrShown=good.concat(rest.slice(0,8));
+  var sr=stableRows("mr",rows,function(r){return r.su.ready},function(r){return r.su.pick>=0?r.su.list[r.su.pick].up:-99},8,function(r){return r.m.sym});
+  var good=sr.good,rest=sr.rest;
+  mrShown=good.concat(rest);
   function card(r,i){
     var su=r.su,m=r.m,last=m.d[m.d.length-1],p=su.pick,L=p>=0?su.list[p]:null;
     var digs="";su.list.forEach(function(x){digs+='<div class="'+(x.ok?"on ":"")+(x.d===p&&su.ready?"gr ":"")+(x.d===last?"lv":"")+'">'+x.d+'<small>'+x.lp.toFixed(1)+'%</small><small>'+x.sp.toFixed(0)+'% now</small></div>'});
@@ -316,7 +330,7 @@ function drawMR(force){
      +'<div class="dgs">'+digs+'</div>'+(su.ready?'<button type="button" class="p" data-mr="'+i+'">Trade now (Matches '+p+', auto-pick)</button>':'')+'</div>';
   }
   $("mrList").innerHTML=(good.length?'<h2 style="margin-top:12px">Ready ('+good.length+')</h2>'+good.map(function(r,i){return card(r,i)}).join(""):'<div class="empty" style="margin-top:10px">No market has a cold digit turning up right now. The scan continues.</div>')
-    +(rest.length?'<h2 style="margin-top:14px">Not ready ('+rest.length+')</h2>'+rest.slice(0,8).map(function(r,i){return card(r,good.length+i)}).join(""):"");
+    +(rest.length?'<h2 style="margin-top:14px">Not ready ('+rest.length+')</h2>'+rest.map(function(r,i){return card(r,good.length+i)}).join(""):"");
   $("mrAuto").textContent=mrTarget&&st[mrTarget]?"Auto-pick is on for "+st[mrTarget].name+": the bot reads a fresh reversal digit before each trade while this page stays open.":"";
 }
 document.body.addEventListener("click",function(e){var b=e.target.closest("button[data-mr]");if(!b)return;var r=mrShown[+b.dataset.mr];if(r)tradeMR(r)});
