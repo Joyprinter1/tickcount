@@ -289,6 +289,7 @@ export default class LoadModalStore {
     };
 
     loadStrategyToBuilder = async (strategy: TStrategy, is_show_notification: boolean = true) => {
+        this.root_store.save_modal.setLocked(false);
         if (strategy?.id) {
             await load({
                 block_string: strategy.xml,
@@ -321,6 +322,7 @@ export default class LoadModalStore {
     };
 
     loadFileFromRecent = async () => {
+        this.root_store.save_modal.setLocked(false);
         this.is_open_button_loading = true;
         if (!this.selected_strategy) {
             window.Blockly.derivWorkspace.asyncClear();
@@ -353,6 +355,7 @@ export default class LoadModalStore {
     };
 
     loadFileFromLocal = (): void => {
+        this.root_store.save_modal.setLocked(false);
         this.is_open_button_loading = true;
         if (this.loaded_local_file) {
             this.readFile(false, {} as DragEvent, this.loaded_local_file);
