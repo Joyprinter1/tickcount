@@ -75,6 +75,7 @@ const publicBot = b => ({
     accent: b.accent,
     downloadable: !!b.downloadable,
     canSave: b.canSave === true,
+    premium: b.premium === true,
     published: b.published !== false,
     image: b.hasImage ? `/api/bots/${b.id}/image?v=${b.imgAt ?? 0}` : null,
     createdAt: b.createdAt,
@@ -262,6 +263,7 @@ export async function handle(req, store, env = {}, deps = {}) {
             accent: /^#[0-9a-fA-F]{6}$/.test(b.accent || '') ? b.accent : '#F2B544',
             downloadable: b.downloadable === true,
             canSave: b.canSave === true,
+            premium: b.premium === true,
             published: b.published !== false,
             createdAt: Date.now(),
             size: xml.length,
@@ -318,6 +320,7 @@ export async function handle(req, store, env = {}, deps = {}) {
             if (/^#[0-9a-fA-F]{6}$/.test(b.accent || '')) bot.accent = b.accent;
             if (typeof b.downloadable === 'boolean') bot.downloadable = b.downloadable;
             if (typeof b.canSave === 'boolean') bot.canSave = b.canSave;
+            if (typeof b.premium === 'boolean') bot.premium = b.premium;
             if (typeof b.published === 'boolean') bot.published = b.published;
             if (b.image === null) {
                 bot.hasImage = false;
