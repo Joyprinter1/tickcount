@@ -30,11 +30,13 @@ input[type=file]{width:100%;padding:10px;border:1px dashed var(--line);border-ra
 .btn.bad{background:transparent;color:var(--loss);border:1px solid var(--loss)}
 .btn.sm{min-height:38px;padding:7px 12px;font-size:13.5px}
 .msg{margin:10px 0 0;font-size:14px;min-height:1.3em}.msg.err{color:var(--loss)}.msg.ok{color:var(--win)}
-.bot{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.bot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .bot:first-of-type{border-top:0}
 .dot{width:34px;height:34px;border-radius:10px;flex:none}
-.bot .info{flex:1;min-width:0}.bot .info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bot .info{flex:1 1 150px;min-width:0}.bot .info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bot .lbl{white-space:nowrap}
 .bot .info small{color:var(--muted)}
+.editbox{padding:2px 0 14px 18px;border-top:0}
 .sw{position:relative;width:52px;height:30px;flex:none}
 .sw input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
 .sw span{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:.2s}
@@ -164,6 +166,7 @@ input[type=file]{width:100%;padding:10px;border:1px dashed var(--line);border-ra
       <div class="row" style="margin-top:10px"><div><label style="margin-top:0">Card colour</label><input type="color" id="accent" value="#f2b544"></div>
         <div style="display:flex;align-items:center;gap:10px"><div class="lbl" style="text-align:right">Allow people to load it<br>right after upload</div><div class="sw"><input type="checkbox" id="dl"><span></span></div></div></div>
       <div class="row" style="margin-top:10px"><div class="lbl">Let clients save the file<br>(download it from the bot builder)</div><div class="sw"><input type="checkbox" id="sv"><span></span></div></div>
+      <div class="row" style="margin-top:10px"><div class="lbl">Show a Premium badge<br>(label only, it does not lock the bot)</div><div class="sw"><input type="checkbox" id="pm"><span></span></div></div>
       <div class="row" style="margin-top:10px"><div class="lbl">Keep it in my bot store as a draft<br>(hidden from the site until you publish it)</div><div class="sw"><input type="checkbox" id="draft"><span></span></div></div>
       <p class="msg" id="umsg"></p>
       <button class="btn" id="up">Upload bot</button>
@@ -230,15 +233,17 @@ async function showPanel(){
   await refresh();
   setTab('dash');
 }
+let botsData=[];
 async function refresh(){
   try{
-    const j=await api('GET','bots');cats=j.categories;
+    const j=await api('GET','bots');cats=j.categories;botsData=j.bots;
     if(!$('#cat').options.length)$('#cat').innerHTML=cats.map(c=>'<option>'+esc(c)+'</option>').join('');
     $('#count').textContent='('+j.bots.length+')';
     $('#list').innerHTML=j.bots.length?j.bots.map(b=>'<div class="bot" data-id="'+b.id+'"><span class="dot" style="background:'+esc(b.accent)+'"></span><div class="info"><b>'+esc(b.name)+(b.published===false?' <span class="pill">Draft</span>':'')+'</b><small>'+esc(b.category)+' &middot; '+Math.round((b.size||0)/1024)+' KB</small></div>'+
       '<div><label class="sw" style="margin:0"><input type="checkbox" data-t="'+b.id+'" '+(b.downloadable?'checked':'')+' aria-label="Allow loading '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.downloadable?'Open':'Locked')+'</div></div>'+
       '<div><label class="sw" style="margin:0"><input type="checkbox" data-s="'+b.id+'" '+(b.canSave?'checked':'')+' aria-label="Let clients save '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.canSave?'Can save':'No save')+'</div></div>'+
-      '<button class="btn sec sm" data-img="'+b.id+'">Picture</button> <button class="btn sec sm" data-pub="'+b.id+'" data-to="'+(b.published===false?'1':'0')+'">'+(b.published===false?'Publish':'Hide')+'</button> <button class="btn bad sm" data-d="'+b.id+'">Delete</button></div>').join(''):'<p class="muted">No bots yet. Upload your first one above.</p>';
+      '<div><label class="sw" style="margin:0"><input type="checkbox" data-pm="'+b.id+'" '+(b.premium?'checked':'')+' aria-label="Premium badge for '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.premium?'Premium badge':'No badge')+'</div></div>'+
+      '<button class="btn sec sm" data-edit="'+b.id+'">Edit</button> <button class="btn sec sm" data-img="'+b.id+'">Picture</button> <button class="btn sec sm" data-pub="'+b.id+'" data-to="'+(b.published===false?'1':'0')+'">'+(b.published===false?'Publish':'Hide')+'</button> <button class="btn bad sm" data-d="'+b.id+'">Delete</button></div>').join(''):'<p class="muted">No bots yet. Upload your first one above.</p>';
   }catch(e){msg($('#lmsg'),e.message);}
 }
 $('#go').onclick=async()=>{
@@ -263,18 +268,32 @@ $('#up').onclick=async()=>{
   try{
     const xml=await f.text();
     const image=$('#img').files[0]?await shrink($('#img').files[0],900):undefined;
-    await api('POST','bots',{image,name:$('#name').value,category:$('#cat').value,description:$('#desc').value,accent:$('#accent').value,downloadable:$('#dl').checked,canSave:$('#sv').checked,published:!$('#draft').checked,xml});
+    await api('POST','bots',{image,name:$('#name').value,category:$('#cat').value,description:$('#desc').value,accent:$('#accent').value,downloadable:$('#dl').checked,canSave:$('#sv').checked,premium:$('#pm').checked,published:!$('#draft').checked,xml});
     msg($('#umsg'),'Uploaded. It now shows on the Free bots page.',true);
     $('#file').value='';$('#img').value='';$('#name').value='';$('#desc').value='';await refresh();
   }catch(e){msg($('#umsg'),e.message);}finally{$('#up').disabled=false;}
 };
 $('#list').addEventListener('change',async e=>{
+  const pmid=e.target.dataset.pm;
+  if(pmid){try{await api('PATCH','bots/'+pmid,{premium:e.target.checked});await refresh();}catch(err){msg($('#lmsg'),err.message);e.target.checked=!e.target.checked;}return;}
   const sid=e.target.dataset.s;
   if(sid){try{await api('PATCH','bots/'+sid,{canSave:e.target.checked});await refresh();}catch(err){msg($('#lmsg'),err.message);e.target.checked=!e.target.checked;}return;}
   const id=e.target.dataset.t;if(!id)return;
   try{await api('PATCH','bots/'+id,{downloadable:e.target.checked});await refresh();}catch(err){msg($('#lmsg'),err.message);e.target.checked=!e.target.checked;}
 });
 $('#list').addEventListener('click',async e=>{
+  const sv=e.target.dataset.esave,cn=e.target.dataset.ecancel;
+  if(cn){const bx=e.target.closest('.editbox');if(bx)bx.remove();return;}
+  if(sv){const bx=e.target.closest('.editbox');try{await api('PATCH','bots/'+sv,{name:bx.querySelector('.e-name').value,description:bx.querySelector('.e-desc').value});msg($('#lmsg'),'Saved.',true);await refresh();}catch(err){msg($('#lmsg'),err.message);}return;}
+  const eid=e.target.dataset.edit;
+  if(eid){
+    const row=e.target.closest('.bot'),open=row.nextElementSibling;
+    if(open&&open.classList.contains('editbox')){open.remove();return;}
+    const b=botsData.find(x=>x.id===eid);if(!b)return;
+    const bx=document.createElement('div');bx.className='editbox';
+    bx.innerHTML='<label>Name</label><input type="text" class="e-name" maxlength="60" value="'+esc(b.name)+'"><label>Short description</label><textarea class="e-desc" maxlength="160" placeholder="One line that appears on the card">'+esc(b.description||'')+'</textarea><div class="row" style="margin-top:10px;justify-content:flex-end;gap:8px"><button class="btn sec sm" data-ecancel="1">Cancel</button><button class="btn sm" data-esave="'+eid+'">Save</button></div>';
+    row.after(bx);bx.querySelector('.e-name').focus();return;
+  }
   const pid=e.target.dataset.pub;if(pid){try{await api('PATCH','bots/'+pid,{published:e.target.dataset.to==='1'});await refresh();}catch(err){msg($('#lmsg'),err.message);}return;}
   const iid=e.target.dataset.img;if(iid){const p=document.createElement('input');p.type='file';p.accept='image/*';p.onchange=async()=>{if(!p.files[0])return;try{await api('PATCH','bots/'+iid,{image:await shrink(p.files[0],900)});msg($('#lmsg'),'Picture updated.',true);await refresh();}catch(err){msg($('#lmsg'),err.message);}};p.click();return;}
   const id=e.target.dataset.d;if(!id)return;
