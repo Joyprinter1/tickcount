@@ -32,6 +32,8 @@ input[type=file]{width:100%;padding:10px;border:1px dashed var(--line);border-ra
 .msg{margin:10px 0 0;font-size:14px;min-height:1.3em}.msg.err{color:var(--loss)}.msg.ok{color:var(--win)}
 .bot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .bot:first-of-type{border-top:0}
+.sechead{margin:18px 0 2px;font-size:15px;border-bottom:1px solid var(--line);padding-bottom:6px}.sechead:first-child{margin-top:4px}
+.sechead+.bot{border-top:0}
 .dot{width:34px;height:34px;border-radius:10px;flex:none}
 .bot .info{flex:1 1 150px;min-width:0}.bot .info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bot .lbl{white-space:nowrap}
@@ -244,11 +246,15 @@ async function refresh(){
     const j=await api('GET','bots');cats=j.categories;botsData=j.bots;
     if(!$('#cat').options.length)$('#cat').innerHTML=cats.map(c=>'<option>'+esc(c)+'</option>').join('');
     $('#count').textContent='('+j.bots.length+')';
-    $('#list').innerHTML=j.bots.length?j.bots.map(b=>'<div class="bot" data-id="'+b.id+'"><span class="dot" style="background:'+esc(b.accent)+'"></span><div class="info"><b>'+esc(b.name)+(b.published===false?' <span class="pill">Draft</span>':'')+'</b><small>'+esc(b.category)+' &middot; '+Math.round((b.size||0)/1024)+' KB</small></div>'+
+    const isPrem=b=>!(b.downloadable&&!b.premium);
+    const rowOf=b=>'<div class="bot" data-id="'+b.id+'"><span class="dot" style="background:'+esc(b.accent)+'"></span><div class="info"><b>'+esc(b.name)+(b.published===false?' <span class="pill">Draft</span>':'')+'</b><small>'+esc(b.category)+' &middot; '+Math.round((b.size||0)/1024)+' KB</small></div>'+
       '<div><label class="sw" style="margin:0"><input type="checkbox" data-t="'+b.id+'" '+(b.downloadable?'checked':'')+' aria-label="Allow loading '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.downloadable?'Open':'Locked')+'</div></div>'+
       '<div><label class="sw" style="margin:0"><input type="checkbox" data-s="'+b.id+'" '+(b.canSave?'checked':'')+' aria-label="Let clients save '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.canSave?'Can save':'No save')+'</div></div>'+
       '<div><label class="sw" style="margin:0"><input type="checkbox" data-pm="'+b.id+'" '+(b.premium?'checked':'')+' aria-label="Premium badge for '+esc(b.name)+'"><span></span></label><div class="lbl">'+(b.premium?'Premium badge':'No badge')+'</div></div>'+
-      '<button class="btn sec sm" data-edit="'+b.id+'">Edit</button> <button class="btn sec sm" data-img="'+b.id+'">Picture</button> <button class="btn sec sm" data-pub="'+b.id+'" data-to="'+(b.published===false?'1':'0')+'">'+(b.published===false?'Publish':'Hide')+'</button> <button class="btn bad sm" data-d="'+b.id+'">Delete</button></div>').join(''):'<p class="muted">No bots yet. Upload your first one above.</p>';
+      '<button class="btn sec sm" data-edit="'+b.id+'">Edit</button> <button class="btn sec sm" data-img="'+b.id+'">Picture</button> <button class="btn sec sm" data-pub="'+b.id+'" data-to="'+(b.published===false?'1':'0')+'">'+(b.published===false?'Publish':'Hide')+'</button> <button class="btn bad sm" data-d="'+b.id+'">Delete</button></div>';
+    const head=(t,n)=>'<h3 class="sechead">'+t+' <span class="muted">('+n+')</span></h3>';
+    const pr=j.bots.filter(isPrem),fr=j.bots.filter(b=>!isPrem(b));
+    $('#list').innerHTML=j.bots.length?(pr.length?head('Premium bots',pr.length)+pr.map(rowOf).join(''):'')+(fr.length?head('Free bots',fr.length)+fr.map(rowOf).join(''):''):'<p class="muted">No bots yet. Upload your first one above.</p>';
   }catch(e){msg($('#lmsg'),e.message);}
 }
 $('#go').onclick=async()=>{
