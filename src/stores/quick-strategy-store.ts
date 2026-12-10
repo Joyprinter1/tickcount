@@ -378,7 +378,8 @@ export default class QuickStrategyStore implements IQuickStrategyStore {
                     hedge: signal.hedge,
                     cycle: Array.isArray(signal.cycle) ? signal.cycle.filter(x => /^[A-Z]+(:\d(-\d)?)?$/.test(String(x))).map(String) : undefined,
                     parity_recover: signal.parity_recover === true,
-                    turbo: signal.turbo === true,
+                    // Live signal bots now follow the Fast pill too (it only acts when the pill is on).
+                    turbo: signal.live === true ? signal.turbo !== false : signal.turbo === true,
                     live_signal: signal.live === true && tradetype === 'matchesdiffers' && signal.contract === 'DIGITMATCH',
                     live_search: signal.live === true && signal.gap === true,
                     live_scan: signal.live === true && signal.scan === true,
