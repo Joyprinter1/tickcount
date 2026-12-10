@@ -342,8 +342,6 @@ const RunPanel = observer(() => {
 
     const show_run_panel = [BOT_BUILDER, CHART].includes(active_tab) || active_tour;
     if ((!show_run_panel && isDesktop) || active_tour === 'bot_builder') return null;
-    // Phones: no run bar under the Dashboard (it is only for the Bot Builder and Chart pages).
-    if (!isDesktop && active_tab === DBOT_TABS.DASHBOARD && !active_tour) return null;
 
     return (
         <>
