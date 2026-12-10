@@ -121,6 +121,7 @@ const DrawerHeader = ({ is_clear_stat_disabled, is_mobile, is_drawer_open, onCle
     is_mobile &&
     is_drawer_open && (
         <>
+            <LiveDigitLine in_header />
             <RotationChip />
             <Button
                 id='db-run-panel__clear-button'
@@ -133,13 +134,13 @@ const DrawerHeader = ({ is_clear_stat_disabled, is_mobile, is_drawer_open, onCle
         </>
     );
 
-const LiveDigitLine = observer(() => {
+const LiveDigitLine = observer(({ in_header = false }: { in_header?: boolean }) => {
     const { journal } = useStore();
     if (!journal.live_digit_note) return null;
     return (
         <div
             data-testid='live-digit-line'
-            style={{ padding: '4px 12px', fontWeight: 600, color: 'var(--status-info, #2f4be0)', fontSize: 14 }}
+            className={classNames('live-digit-line', { 'live-digit-line--header': in_header })}
         >
             {journal.live_digit_note}
         </div>
@@ -162,20 +163,30 @@ const DrawerContent = ({ active_index, is_drawer_open, active_tour, setActiveTab
         };
     }, [is_drawer_open, isDesktop]);
 
+    const tabs = (
+        <Tabs active_index={active_index} onTabItemClick={setActiveTabIndex} top>
+            <div id='db-run-panel-tab__summary' label={<Localize i18n_default_text='Summary' />}>
+                <Summary is_drawer_open={is_drawer_open} />
+            </div>
+            <div id='db-run-panel-tab__transactions' label={<Localize i18n_default_text='Transactions' />}>
+                <Transactions is_drawer_open={is_drawer_open} />
+            </div>
+            <div id='db-run-panel-tab__journal' label={<Localize i18n_default_text='Journal' />}>
+                <Journal />
+            </div>
+        </Tabs>
+    );
+
     return (
         <>
-            <LiveDigitLine />
-            <Tabs active_index={active_index} onTabItemClick={setActiveTabIndex} top>
-                <div id='db-run-panel-tab__summary' label={<Localize i18n_default_text='Summary' />}>
-                    <Summary is_drawer_open={is_drawer_open} />
+            {isDesktop ? (
+                <div>
+                    <LiveDigitLine />
+                    {tabs}
                 </div>
-                <div id='db-run-panel-tab__transactions' label={<Localize i18n_default_text='Transactions' />}>
-                    <Transactions is_drawer_open={is_drawer_open} />
-                </div>
-                <div id='db-run-panel-tab__journal' label={<Localize i18n_default_text='Journal' />}>
-                    <Journal />
-                </div>
-            </Tabs>
+            ) : (
+                tabs // On phones the tabs stay exactly as before; the Last Digit line lives in the header bar.
+            )}
             {((is_drawer_open && active_index !== 2) || active_tour) && <StatisticsSummary {...props} />}
         </>
     );
@@ -331,6 +342,8 @@ const RunPanel = observer(() => {
 
     const show_run_panel = [BOT_BUILDER, CHART].includes(active_tab) || active_tour;
     if ((!show_run_panel && isDesktop) || active_tour === 'bot_builder') return null;
+    // Phones: no run bar under the Dashboard (it is only for the Bot Builder and Chart pages).
+    if (!isDesktop && active_tab === DBOT_TABS.DASHBOARD && !active_tour) return null;
 
     return (
         <>
