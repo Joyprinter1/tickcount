@@ -4,7 +4,6 @@ import { observer } from 'mobx-react-lite';
 import { DBOT_TABS } from '@/constants/bot-contents';
 import { useStore } from '@/hooks/useStore';
 import { useDevice } from '@deriv-com/ui';
-import ResultsCard from './results-card';
 import { SOCIAL_ICONS, SOCIAL_LABELS } from './social-icons';
 import DashboardBotList from './bot-list/dashboard-bot-list';
 import './home.scss';
@@ -214,7 +213,6 @@ const HomeCards = observer(() => {
                 ))}
             </div>
             <SocialRow />
-            <ResultsCard />
             <div className='td-home__list'>
                 <DashboardBotList />
             </div>
