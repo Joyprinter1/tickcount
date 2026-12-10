@@ -56,6 +56,7 @@ export interface IJournalStore {
     onLogSuccess: (message: TlogSuccess) => void;
     onError: (message: Error | string) => void;
     onNotify: (data: TNotifyData) => void;
+    onLiveDigit: (digit: number) => void;
     pushMessage: (message: string, message_type: string, className: string, extra?: TExtra) => void;
     updateStatMessage: (
         message: string,
@@ -87,6 +88,7 @@ export default class JournalStore {
             onLogSuccess: action.bound,
             onError: action.bound,
             onNotify: action.bound,
+            onLiveDigit: action.bound,
             pushMessage: action.bound,
             filtered_messages: computed,
             getServerTime: action.bound,
@@ -207,6 +209,10 @@ export default class JournalStore {
         }
 
         this.pushMessage(processedMessage, MessageTypes.ERROR);
+    }
+
+    onLiveDigit(digit: number) {
+        this.live_digit_note = `Last Digit is ${digit}`;
     }
 
     onNotify(data: TNotifyData) {
