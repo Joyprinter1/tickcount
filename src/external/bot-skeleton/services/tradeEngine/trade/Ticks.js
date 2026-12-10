@@ -34,6 +34,29 @@ export default Engine =>
                     } catch (e) {
                         // The live digit line is optional; never let it affect trading.
                     }
+                    try {
+                        // Site-made analysis for every bot: last 20 ticks (even/odd and rise/fall).
+                        const N = 20;
+                        if (ticks.length > N) {
+                            const w = ticks.slice(-(N + 1));
+                            const pip = this.getPipSize();
+                            let even = 0;
+                            let rise = 0;
+                            let fall = 0;
+                            for (let k = 1; k < w.length; k++) {
+                                if (getLastDigit(Number(w[k].quote).toFixed(pip)) % 2 === 0) even++;
+                                if (w[k].quote > w[k - 1].quote) rise++;
+                                else if (w[k].quote < w[k - 1].quote) fall++;
+                            }
+                            const pc = n => Math.round((n * 100) / N);
+                            globalObserver.emit(
+                                'bot.live_analysis',
+                                `Last ${N} ticks: Even ${pc(even)} % & Odd ${pc(N - even)} % | Rise ${pc(rise)} % & Fall ${pc(fall)} %`
+                            );
+                        }
+                    } catch (e) {
+                        // Optional; never let it affect trading.
+                    }
                     this.store.dispatch({ type: constants.NEW_TICK, payload: epoch });
                 };
 

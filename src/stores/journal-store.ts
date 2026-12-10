@@ -57,6 +57,7 @@ export interface IJournalStore {
     onError: (message: Error | string) => void;
     onNotify: (data: TNotifyData) => void;
     onLiveDigit: (digit: number) => void;
+    onLiveAnalysis: (text: string) => void;
     pushMessage: (message: string, message_type: string, className: string, extra?: TExtra) => void;
     updateStatMessage: (
         message: string,
@@ -89,6 +90,7 @@ export default class JournalStore {
             onError: action.bound,
             onNotify: action.bound,
             onLiveDigit: action.bound,
+            onLiveAnalysis: action.bound,
             pushMessage: action.bound,
             filtered_messages: computed,
             getServerTime: action.bound,
@@ -112,6 +114,8 @@ export default class JournalStore {
 
     // latest "Last Digit is N" line from a bot's tick analysis, shown at the top of the run panel
     live_digit_note = '';
+    own_analysis_at = 0;
+    live_analysis_at = 0;
 
     filters = [
         { id: MessageTypes.ERROR, label: localize('Errors') },
@@ -215,11 +219,21 @@ export default class JournalStore {
         this.live_digit_note = `Last Digit is ${digit}`;
     }
 
+    // Site-made analysis line for every bot. Skipped while the bot prints its own percentages, and at most once every 10 s.
+    onLiveAnalysis(text: string) {
+        const now = Date.now();
+        if (now - this.own_analysis_at < 5000 || now - this.live_analysis_at < 10000) return;
+        this.live_analysis_at = now;
+        this.pushMessage(text, MessageTypes.NOTIFY);
+    }
+
     onNotify(data: TNotifyData) {
         const { run_panel, dbot, quick_strategy } = this.root_store;
 
         const { message, className, message_type, sound, block_id, variable_name } = data;
         const selected_quick_strategy = quick_strategy.selected_strategy_for_notofy;
+
+        if (typeof message === 'string' && message.includes('%')) this.own_analysis_at = Date.now();
 
         if (typeof message === 'string' && /^Last Digit is \d$/.test(message.trim())) {
             this.live_digit_note = message.trim();
@@ -344,6 +358,7 @@ export default class JournalStore {
 
     clear() {
         this.live_digit_note = '';
+        this.live_analysis_at = 0;
         this.unfiltered_messages = this.unfiltered_messages.slice(0, 0);
     }
 
