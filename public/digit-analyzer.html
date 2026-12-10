@@ -132,7 +132,7 @@ button{border-radius:11px;background:linear-gradient(90deg,#087cff,#00bfff);box-
   <div class="statusCard"><div class="statusIcon">⚡</div><div><small>BOT STATUS</small><b id="heroBotStatus">Not connected</b></div></div>
 </div>
 <div class="card"><h2>API / Bot Connection</h2><p class="note">Connection status is shown separately so you always know whether you are receiving public market data or using an authenticated trading API.</p><div class="grid">
-<div><label>API Token / PAT <span class="muted">(optional — not used for public data)</span></label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Keep token private"><div id="tokenSessionNote" class="note" style="font-size:10px;margin-top:5px">🔒 Kept masked for this browser session only. It is not saved to permanent browser storage.</div></div>
+<div><label>API Token / PAT <span class="muted">(optional — not used for public data)</span></label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Keep token private"><div id="tokenSessionNote" class="note" style="font-size:10px;margin-top:5px">🔒 Saved in this browser only, so you do not need to paste the token and App ID again. <a href="#" id="forgetKeys" style="color:inherit;text-decoration:underline">Forget them</a></div></div>
 <div><label>App ID <span class="muted">(for authenticated API later)</span></label><input id="appId" placeholder="Deriv App ID"></div>
 <div><label>Account ID <span class="muted">(auto-filled from Deriv)</span></label><input id="accountId" placeholder="Auto-filled after Connect Deriv API"><div class="note" style="font-size:10px;margin-top:5px">You do not need to type this. Connect Deriv API will load your selected Demo/Real account automatically.</div></div>
 <div><label>Account</label><select id="account"><option value="demo">Demo</option><option value="real">Real</option></select></div>
@@ -531,21 +531,23 @@ let bridgeReqId=12000;
 let profitLookupTimer=null;
 let profitLookupReqId=14000;
 const TOKEN_SESSION_KEY="deriv_analyzer_pat_session";
+const SAVED_TOKEN_KEY="da.token";
 function rememberTokenForSession(token){
   try{
     const t=String(token||"").trim();
-    if(t) sessionStorage.setItem(TOKEN_SESSION_KEY,t);
-    else sessionStorage.removeItem(TOKEN_SESSION_KEY);
+    if(t){sessionStorage.setItem(TOKEN_SESSION_KEY,t);localStorage.setItem(SAVED_TOKEN_KEY,t)}
+    else{sessionStorage.removeItem(TOKEN_SESSION_KEY);localStorage.removeItem(SAVED_TOKEN_KEY)}
   }catch(e){}
 }
 function restoreTokenForSession(){
   try{
-    const t=sessionStorage.getItem(TOKEN_SESSION_KEY)||"";
-    if(t) $("token").value=t;
+    // This device's saved token first, then the owner's token saved in Admin (same browser only).
+    const t=localStorage.getItem(SAVED_TOKEN_KEY)||sessionStorage.getItem(TOKEN_SESSION_KEY)||localStorage.getItem("tickdesk.mytoken")||"";
+    if(t&&!$("token").value) $("token").value=t;
   }catch(e){}
 }
 function clearTokenForSession(){
-  try{sessionStorage.removeItem(TOKEN_SESSION_KEY)}catch(e){}
+  try{sessionStorage.removeItem(TOKEN_SESSION_KEY);localStorage.removeItem(SAVED_TOKEN_KEY)}catch(e){}
 }
 function bridgeContractForType(){
   const type=$("tradeType").value, target=$("target").value, barrier=$("barrier").value;
@@ -971,9 +973,11 @@ window.addEventListener("pageshow",()=>{
 });
 try{authAutoReconnect=sessionStorage.getItem("deriv_auth_auto_reconnect")==="1"}catch(e){authAutoReconnect=false}
 
-$("appId").value=localStorage.getItem("deriv_app_id")||"";
+$("appId").value=localStorage.getItem("deriv_app_id")||localStorage.getItem("tickdesk.myappid")||"";
+$("appId").addEventListener("input",()=>{try{const v=$("appId").value.trim();if(v)localStorage.setItem("deriv_app_id",v);else localStorage.removeItem("deriv_app_id")}catch(e){}});
 restoreTokenForSession();
 $("token").addEventListener("input",()=>rememberTokenForSession($("token").value));
+if($("forgetKeys"))$("forgetKeys").onclick=e=>{e.preventDefault();clearTokenForSession();try{localStorage.removeItem("deriv_app_id")}catch(x){}$("token").value="";$("appId").value="";$("tokenSessionNote").textContent="Removed from this browser. Paste them again to save new ones."};
 if($("botReady"))$("botReady").onclick=()=>setBotConnected(true);$("authStatus").textContent="Not connected";$("authStatus").className="status warn";
 const SUPABASE_URL="https://dokqudirgkwriduxxfjc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_un4Phnjuu4O3Ob1ainOWnQ_pCnQYSVY";
