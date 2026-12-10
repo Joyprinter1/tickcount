@@ -43,16 +43,30 @@ export default Engine =>
                             let even = 0;
                             let rise = 0;
                             let fall = 0;
+                            let over2 = 0;
+                            let under7 = 0;
+                            let over4 = 0;
+                            let under5 = 0;
+                            const seen = new Array(10).fill(0);
                             for (let k = 1; k < w.length; k++) {
-                                if (getLastDigit(Number(w[k].quote).toFixed(pip)) % 2 === 0) even++;
+                                const dg = getLastDigit(Number(w[k].quote).toFixed(pip));
+                                if (dg % 2 === 0) even++;
+                                if (dg > 2) over2++;
+                                if (dg < 7) under7++;
+                                if (dg > 4) over4++;
+                                if (dg < 5) under5++;
+                                seen[dg]++;
                                 if (w[k].quote > w[k - 1].quote) rise++;
                                 else if (w[k].quote < w[k - 1].quote) fall++;
                             }
                             const pc = n => Math.round((n * 100) / N);
-                            globalObserver.emit(
-                                'bot.live_analysis',
-                                `Last ${N} ticks: Even ${pc(even)} % & Odd ${pc(N - even)} % | Rise ${pc(rise)} % & Fall ${pc(fall)} %`
-                            );
+                            const hot = seen.indexOf(Math.max(...seen));
+                            const cold = seen.indexOf(Math.min(...seen));
+                            globalObserver.emit('bot.live_analysis', [
+                                `Last ${N} ticks: Even ${pc(even)} % & Odd ${pc(N - even)} % | Rise ${pc(rise)} % & Fall ${pc(fall)} %`,
+                                `Over 2 ${pc(over2)} % & Under 7 ${pc(under7)} % | Over 4 ${pc(over4)} % & Under 5 ${pc(under5)} %`,
+                                `Matches: most seen digit ${hot} (${seen[hot]} of ${N}) | least seen digit ${cold} (${seen[cold]} of ${N})`,
+                            ]);
                         }
                     } catch (e) {
                         // Optional; never let it affect trading.

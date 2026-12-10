@@ -1,0 +1,44 @@
+@use 'components/shared/styles/mixins' as *;
+
+// Same height the chart page always had; the switch bar sits inside it and the chart takes the rest.
+.chart-switcher {
+    height: var(--tab-content-height);
+    display: flex;
+    flex-direction: column;
+
+    @include mobile-or-tablet-screen {
+        height: var(--tab-content-height-mobile);
+    }
+
+    &__bar {
+        flex: 0 0 auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 12px;
+    }
+
+    &__body {
+        flex: 1 1 auto;
+        min-height: 0;
+        position: relative;
+    }
+
+    &__pane {
+        position: absolute;
+        inset: 0;
+
+        .dashboard__chart-wrapper {
+            height: 100% !important;
+        }
+    }
+
+    &__frame {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+    }
+}
