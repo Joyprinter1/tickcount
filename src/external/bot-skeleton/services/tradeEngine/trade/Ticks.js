@@ -28,6 +28,12 @@ export default Engine =>
                     }
                     const lastTick = ticks.slice(-1)[0];
                     const { epoch } = lastTick;
+                    try {
+                        const live_digit = getLastDigit(Number(lastTick.quote).toFixed(this.getPipSize()));
+                        if (Number.isInteger(live_digit)) globalObserver.emit('bot.live_digit', live_digit);
+                    } catch (e) {
+                        // The live digit line is optional; never let it affect trading.
+                    }
                     this.store.dispatch({ type: constants.NEW_TICK, payload: epoch });
                 };
 
