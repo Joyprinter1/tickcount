@@ -168,3 +168,9 @@
         margin: 0;
     }
 }
+
+// On phones the floating "Powered by Netlify" badge covers the bottom-right of the screen,
+// so raise the Cancel / Open buttons above it by making the preview area a little shorter.
+.load-strategy__wrapper .load-strategy__container--has-footer {
+    height: calc(80vh - 21rem - 84px) !important;
+}
