@@ -57,7 +57,7 @@ export interface IJournalStore {
     onError: (message: Error | string) => void;
     onNotify: (data: TNotifyData) => void;
     onLiveDigit: (digit: number) => void;
-    onLiveAnalysis: (text: string) => void;
+    onLiveAnalysis: (text: string | string[]) => void;
     pushMessage: (message: string, message_type: string, className: string, extra?: TExtra) => void;
     updateStatMessage: (
         message: string,
@@ -220,11 +220,11 @@ export default class JournalStore {
     }
 
     // Site-made analysis line for every bot. Skipped while the bot prints its own percentages, and at most once every 10 s.
-    onLiveAnalysis(text: string) {
+    onLiveAnalysis(text: string | string[]) {
         const now = Date.now();
         if (now - this.own_analysis_at < 5000 || now - this.live_analysis_at < 10000) return;
         this.live_analysis_at = now;
-        this.pushMessage(text, MessageTypes.NOTIFY);
+        (Array.isArray(text) ? text : [text]).forEach(line => this.pushMessage(line, MessageTypes.NOTIFY));
     }
 
     onNotify(data: TNotifyData) {

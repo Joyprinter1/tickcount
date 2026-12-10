@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import './chart-switcher.scss';
 
 const KEY = 'td.chartview';
 const DERIV_CHARTS_URL = 'https://charts.deriv.com/deriv?hide-signup=true';
@@ -48,8 +49,8 @@ const ChartSwitcher = ({ children }: { children: React.ReactNode }) => {
     );
 
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 12px', flex: '0 0 auto' }}>
+        <div className='chart-switcher'>
+            <div className='chart-switcher__bar'>
                 {btn('smart', 'Deriv Chart')}
                 {btn('tv', 'TradingView')}
                 {view === 'tv' && (
@@ -63,19 +64,16 @@ const ChartSwitcher = ({ children }: { children: React.ReactNode }) => {
                     </a>
                 )}
             </div>
-            <div style={{ flex: '1 1 auto', minHeight: 0, position: 'relative' }}>
-                <div style={{ height: '100%', display: view === 'smart' ? 'block' : 'none' }}>{children}</div>
+            <div className='chart-switcher__body'>
+                <div className='chart-switcher__pane' style={{ display: view === 'smart' ? 'block' : 'none' }}>
+                    {children}
+                </div>
                 {tv_opened && (
                     <iframe
+                        className='chart-switcher__frame'
                         title='Deriv TradingView chart'
                         src={DERIV_CHARTS_URL}
-                        style={{
-                            width: '100%',
-                            height: '100%',
-                            border: 0,
-                            background: '#fff',
-                            display: view === 'tv' ? 'block' : 'none',
-                        }}
+                        style={{ display: view === 'tv' ? 'block' : 'none' }}
                     />
                 )}
             </div>
