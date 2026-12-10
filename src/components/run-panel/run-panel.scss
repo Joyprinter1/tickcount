@@ -485,3 +485,24 @@
         display: none;
     }
 }
+
+.live-digit-line {
+    padding: 4px 12px;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--status-info, #2f4be0);
+
+    &--header {
+        @include mobile-or-tablet-screen {
+            position: absolute;
+            top: 0.4rem;
+            left: 1.6rem;
+            height: 2.8rem;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+    }
+}
