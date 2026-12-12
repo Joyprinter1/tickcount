@@ -21,6 +21,9 @@ export default Engine =>
             this.hedgeContractId = '';
             this.hedgeData = null;
             this.hedgeWaiting = null;
+            this.bulkIds = [];
+            this.bulkData = {};
+            this.bulkPending = 0;
 
             // Market rotation / recovery contract (variables "ROTATE|..." and "RECOVER|..."), see getSwitch.
             let trade_options = this.tradeOptions;
@@ -70,6 +73,12 @@ export default Engine =>
 
                 delayIndex = 0;
                 this.buyHedgeLeg();
+                this.buyBulkCopies(
+                    contract_type,
+                    this.lastLive && this.lastLive.type === contract_type && Date.now() - this.lastLive.at < 15000
+                        ? this.lastLive.options
+                        : trade_options
+                );
                 log(LogTypes.PURCHASE, { transaction_id: buy.transaction_id });
                 info({
                     accountID: this.accountInfo.loginid,
@@ -289,6 +298,63 @@ export default Engine =>
                     this.hedgeContractId = '';
                     this.flushHedge();
                 });
+        }
+
+        // Bulk trading: a bot variable named "BULK|N" (or the Bulk button next to Run, stored in td.bulk) buys N identical
+        // contracts together. The first one is the bot's normal contract; the other N-1 are bought here with the same
+        // options (same stake each) and their results are added to the main result (see OpenContract.js).
+        getBulkCount() {
+            try {
+                if (this.getHedgeSpec()) return 1;
+                const ws = typeof window !== 'undefined' && window.Blockly?.derivWorkspace;
+                const vars = ws && ws.getAllVariables ? ws.getAllVariables() : [];
+                for (const v of vars) {
+                    const name = String(v.name ?? (v.getName ? v.getName() : ''));
+                    const m = /^BULK\|(\d{1,2})$/.exec(name);
+                    if (m) return Math.max(1, Math.min(20, Number(m[1])));
+                }
+                const n = Number(typeof localStorage !== 'undefined' ? localStorage.getItem('td.bulk') : 1);
+                return Number.isFinite(n) ? Math.max(1, Math.min(20, Math.floor(n))) : 1;
+            } catch (e) {
+                return 1;
+            }
+        }
+
+        bulkDone() {
+            return !this.bulkPending && (this.bulkIds || []).every(id => this.bulkData?.[id]?.is_sold);
+        }
+
+        buyBulkCopies(contract_type, options) {
+            const count = this.getBulkCount();
+            if (count < 2) return;
+            const extra = count - 1;
+            const request = tradeOptionToBuy(contract_type, options);
+            this.bulkPending = extra;
+            try {
+                globalObserver.emit('ui.log.notify', {
+                    className: 'journal__text--info',
+                    message: 'Bulk trade: buying ' + extra + ' more identical contract' + (extra > 1 ? 's' : '') + ' (' + count + ' in total, same stake each)',
+                });
+            } catch (e) {
+                // ignore
+            }
+            for (let i = 0; i < extra; i++) {
+                doUntilDone(() => api_base.api.send(request))
+                    .then(response => {
+                        this.bulkPending = Math.max(0, this.bulkPending - 1);
+                        const id = response?.buy?.contract_id;
+                        if (id) {
+                            this.bulkIds.push(id);
+                            api_base.api.send({ proposal_open_contract: 1, contract_id: id });
+                        } else {
+                            this.afterBulkLeg();
+                        }
+                    })
+                    .catch(() => {
+                        this.bulkPending = Math.max(0, this.bulkPending - 1);
+                        this.afterBulkLeg();
+                    });
+            }
         }
 
         getPurchaseReference = () => purchase_reference;

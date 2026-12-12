@@ -77,9 +77,9 @@ const AppWrapper = observer(() => {
         [key: string]: string;
     };
     const { clear } = summary_card;
-    const { DASHBOARD, BOT_BUILDER, ANALYSIS, SIGNALS, DERIVSCOPE, FREE_BOTS, COPY_TRADING, HEDGING, ANALYZER, SCANNER, SCANNER_AI } = DBOT_TABS;
+    const { DASHBOARD, BOT_BUILDER, ANALYSIS, SIGNALS, DERIVSCOPE, FREE_BOTS, COPY_TRADING, HEDGING, ANALYZER, SCANNER, SCANNER_AI, BULK } = DBOT_TABS;
     const init_render = React.useRef(true);
-    const hash = ['dashboard', 'bot_builder', 'free_bots', 'analysis', 'signals', 'derivscope', 'hedging', 'copy_trading', 'chart'];
+    const hash = ['dashboard', 'bot_builder', 'free_bots', 'analysis', 'signals', 'derivscope', 'hedging', 'bulk', 'copy_trading', 'chart'];
     const { isDesktop } = useDevice();
     const location = useLocation();
     const navigate = useNavigate();
@@ -575,6 +575,25 @@ const AppWrapper = observer(() => {
                                 <div className='signals-wrapper'>
                                     {active_tab === HEDGING && (
                                         <iframe className='signals-frame' src='/hedging.html' title='Hedging' />
+                                    )}
+                                </div>
+                            </div>
+                            <div
+                                label={
+                                    <>
+                                        <LabelPairedChartLineCaptionRegularIcon
+                                            height='24px'
+                                            width='24px'
+                                            fill='var(--text-general)'
+                                        />
+                                        <Localize i18n_default_text='Bulk Trader' />
+                                    </>
+                                }
+                                id='id-bulk'
+                            >
+                                <div className='signals-wrapper'>
+                                    {active_tab === BULK && (
+                                        <iframe className='signals-frame' src='/bulk-trader.html' title='Bulk Trader' />
                                     )}
                                 </div>
                             </div>

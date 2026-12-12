@@ -64,6 +64,28 @@ const TradeAnimation = observer(({ className, should_show_overlay }: TTradeAnima
         }
     };
 
+    // Bulk trading: every trade of the loaded bot is bought N times together, same stake each (see Purchase.js).
+    // It always starts at x1 when the site opens, so it can never stay on by accident.
+    const BULK_STEPS = [1, 2, 3, 5, 10];
+    const [bulk, setBulk] = React.useState<number>(1);
+    React.useEffect(() => {
+        try {
+            localStorage.removeItem('td.bulk');
+        } catch (e) {
+            // ignore
+        }
+    }, []);
+    const toggleBulk = () => {
+        const next = BULK_STEPS[(BULK_STEPS.indexOf(bulk) + 1) % BULK_STEPS.length];
+        setBulk(next);
+        try {
+            if (next > 1) localStorage.setItem('td.bulk', String(next));
+            else localStorage.removeItem('td.bulk');
+        } catch (e) {
+            // ignore
+        }
+    };
+
     // Get the load_modal store to monitor strategy deletions
     const { load_modal } = useStore();
     const { dashboard_strategies, is_delete_modal_open } = load_modal;
@@ -249,17 +271,30 @@ const TradeAnimation = observer(({ className, should_show_overlay }: TTradeAnima
                 </Button>
             )}
             {!should_show_tooltip && (
-                <button
-                    type='button'
-                    id='db-fast-button'
-                    className={classNames('animation__fast-button', { 'animation__fast-button--on': is_fast })}
-                    aria-pressed={is_fast}
-                    disabled={is_stop_button_visible}
-                    title={fast_note || localize('Fast mode: trade the shortest tick duration')}
-                    onClick={toggleFast}
-                >
-                    {fast_note ? 'Not for this bot' : '⚡ Fast'}
-                </button>
+                <>
+                    <button
+                        type='button'
+                        id='db-fast-button'
+                        className={classNames('animation__fast-button', { 'animation__fast-button--on': is_fast })}
+                        aria-pressed={is_fast}
+                        disabled={is_stop_button_visible}
+                        title={fast_note || localize('Fast mode: trade the shortest tick duration')}
+                        onClick={toggleFast}
+                    >
+                        {fast_note ? 'Not for this bot' : '⚡ Fast'}
+                    </button>
+                    <button
+                        type='button'
+                        id='db-bulk-button'
+                        className={classNames('animation__fast-button', { 'animation__fast-button--on': bulk > 1 })}
+                        aria-pressed={bulk > 1}
+                        disabled={is_stop_button_visible}
+                        title={localize('Bulk: buy each trade several times together, same stake each. Tap to change.')}
+                        onClick={toggleBulk}
+                    >
+                        {`Bulk ×${bulk}`}
+                    </button>
+                </>
             )}
             <div
                 className={classNames('animation__container', className, {
