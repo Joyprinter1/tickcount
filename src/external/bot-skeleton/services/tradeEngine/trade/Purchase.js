@@ -170,6 +170,7 @@ export default Engine =>
                 let recover = null;
                 let cycle = null;
                 let parity = false;
+                let analysis = false;
                 const entry = x => /^[A-Z]+(:\d(-\d)?)?$/.test(x);
                 for (const v of vars) {
                     const name = String(v.name ?? (v.getName ? v.getName() : ''));
@@ -177,9 +178,10 @@ export default Engine =>
                     if (name.startsWith('RECOVER|')) recover = name.slice(8).split(',').filter(entry);
                     if (name.startsWith('CYCLE|')) cycle = name.slice(6).split(',').filter(entry);
                     if (name === 'PARITY|RECOVER') parity = true;
+                    if (name === 'PARITY|ANALYSIS') analysis = true;
                 }
                 const has = a => a && a.length;
-                if (!has(rotate) && !has(recover) && !has(cycle) && !parity) return null;
+                if (!has(rotate) && !has(recover) && !has(cycle) && !parity && !analysis) return null;
                 const st = (this.switchState = this.switchState || { i: 0, loss: false, rec: 0, c: 0, digit: -1 });
                 const next = { ...options };
                 let type = contract_type;
@@ -196,7 +198,18 @@ export default Engine =>
                 };
                 if (has(rotate)) next.symbol = rotate[st.i++ % rotate.length];
                 if (!st.loss) st.rec = 0;
-                if (st.loss && parity && st.digit >= 0) {
+                if (st.loss && analysis) {
+                    // recover with Even or Odd by analysis: whichever parity the last 20 digits showed more
+                    // (computed when the losing trade finished, see OpenContract.js); the losing digit's parity if it is not ready
+                    apply(st.pick || (st.digit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD'));
+                    if (st.pickNote) {
+                        try {
+                            globalObserver.emit('ui.log.notify', { className: 'journal__text--info', message: st.pickNote });
+                        } catch (e) {
+                            // ignore
+                        }
+                    }
+                } else if (st.loss && parity && st.digit >= 0) {
                     // recover with Even when the losing digit was even, Odd when it was odd
                     apply(st.digit % 2 === 0 ? 'DIGITEVEN' : 'DIGITODD');
                     // keep a running cycle in step: the next win-trade continues after the type just bought
