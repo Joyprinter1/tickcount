@@ -38,6 +38,7 @@ export type TSignalBotOptions = {
     parity_recover?: boolean; // after a loss buy Even/Odd matching the losing last digit (variable PARITY|RECOVER)
     random_prediction?: [number, number]; // Over/Under: barrier is a random digit between these two (inclusive) for every trade
     turbo?: boolean; // live bot may buy right after a trade ends when the Fast pill is on (variable FAST|TURBO)
+    bulk?: number; // buy this many identical contracts together (variable BULK|N, see Purchase.js)
     hedge?: string; // 'HEDGE|TYPE|digit|barrier|barrier2': second contract bought with every trade (see Purchase.js)
 };
 
@@ -166,7 +167,6 @@ export const buildSignalBotXml = (o: TSignalBotOptions) => {
         ...(has_prediction
             ? ([
                   ['Prediction', o.prediction as number],
-                  ['Prediction before loss', o.prediction as number],
                   ['Prediction after loss', Number.isInteger(o.prediction_after_loss) ? (o.prediction_after_loss as number) : (o.prediction as number)],
               ] as [string, number][])
             : []),
@@ -182,7 +182,12 @@ export const buildSignalBotXml = (o: TSignalBotOptions) => {
         ['Total Profit', 0],
         ['Runs', 0],
     ];
-    const init_xml = chain(init.map(([name, x]) => (next: string) => set(name, num(x), next)));
+    // Only two prediction settings are shown to the user: "Prediction" and "Prediction after loss".
+    // "Next Prediction" is the working copy the trade reads (main after a win, "after loss" after a loss).
+    const init_xml = chain([
+        ...init.map(([name, x]) => (next: string) => set(name, num(x), next)),
+        ...(has_prediction ? [(next: string) => set('Next Prediction', get('Prediction'), next)] : []),
+    ]);
 
     // ---- Trade options ----
     const trade_options = `<block type="trade_definition_tradeoptions" id="${id()}">
@@ -191,14 +196,14 @@ ${field('DURATIONTYPE_LIST', is_inout ? 'm' : 't')}${field('CURRENCY_LIST', 'USD
 <value name="DURATION"><shadow type="math_number" id="${id()}">${field('NUM', uses_duration ? duration : 1)}</shadow>${uses_duration ? get(dur_name) : ''}</value>
 <value name="AMOUNT"><shadow type="math_number" id="${id()}">${field('NUM', 1)}</shadow>${get('Stake')}</value>
 ${is_touch || is_hl ? `<value name="BARRIEROFFSET"><shadow type="math_number" id="${id()}">${field('NUM', offset)}</shadow>${get('Barrier Offset')}</value>` : ''}${is_inout ? `<value name="BARRIEROFFSET"><shadow type="math_number" id="${id()}">${field('NUM', offset)}</shadow>${get('Barrier Offset')}</value><value name="SECONDBARRIEROFFSET"><shadow type="math_number" id="${id()}">${field('NUM', offset)}</shadow>${get('Barrier Offset')}</value>` : ''}
-${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive" id="${id()}">${field('NUM', 0)}</shadow>${o.random_prediction ? `<block type="math_random_int" id="${id()}"><value name="FROM"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[0])}</shadow></value><value name="TO"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[1])}</shadow></value></block>` : get('Prediction')}</value>` : ''}
+${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive" id="${id()}">${field('NUM', 0)}</shadow>${o.random_prediction ? `<block type="math_random_int" id="${id()}"><value name="FROM"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[0])}</shadow></value><value name="TO"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[1])}</shadow></value></block>` : get('Next Prediction')}</value>` : ''}
 </block>`;
 
     // ---- Before purchase: wait for the trigger digit(s), then buy ----
     const live_digit = () => `<block type="signal_digit" id="${id()}"></block>`;
     const live_search = () => `<block type="signal_search" id="${id()}"></block>`;
     const purchase_plain = () => `<block type="purchase" id="${id()}">${field('PURCHASE_LIST', o.contract)}</block>`;
-    const purchase_block = () => (live && o.tradetype === 'matchesdiffers' ? set('Prediction', live_digit(), purchase_plain()) : purchase_plain());
+    const purchase_block = () => (live && o.tradetype === 'matchesdiffers' ? set('Next Prediction', live_digit(), purchase_plain()) : purchase_plain());
     const digit_checks = live ? [cmp('EQ', `<block type="last_digit" id="${id()}"></block>`, o.live_search ? live_search() : live_digit())] : search_names.map(name => cmp('EQ', `<block type="last_digit" id="${id()}"></block>`, get(name)));
     const trigger_condition = digit_checks.length ? digit_checks.reduce((a, b) => logic('OR', a, b)) : '';
     // Journal line each time a search number shows up: "Search number 6 found - buying Match 4".
@@ -258,12 +263,12 @@ ${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive"
     const on_win = chain([
         next => set('Loss Counter', num(0), next),
         next => set('Stake', get('Initial Stake'), next),
-        ...(has_prediction ? [(next: string) => set('Prediction', get('Prediction before loss'), next)] : []),
+        ...(has_prediction ? [(next: string) => set('Next Prediction', get('Prediction'), next)] : []),
     ]);
     const on_loss = chain([
         next => change('Loss Counter', num(1), next),
         next => set('Stake', next_stake, next),
-        ...(has_prediction ? [(next: string) => set('Prediction', get('Prediction after loss'), next)] : []),
+        ...(has_prediction ? [(next: string) => set('Next Prediction', get('Prediction after loss'), next)] : []),
     ]);
     const keep_going = [
         cmp('LT', get('Total Profit'), get('Take Profit')),
@@ -320,6 +325,7 @@ ${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive"
 <block type="after_purchase" id="${id()}" x="760" y="0"><statement name="AFTERPURCHASE_STACK">${after_purchase_stack}</statement></block>
 <block type="before_purchase" id="${id()}" x="0" y="640"><statement name="BEFOREPURCHASE_STACK">${before_purchase_stack}</statement></block>${is_accu ? accu_extra : ''}`;
 
+    if (o.bulk && o.bulk > 1) v('BULK|' + Math.min(20, Math.floor(o.bulk)));
     if (o.hedge) v(o.hedge);
     if (o.turbo) v('FAST|TURBO');
     if (o.rotate && o.rotate.length) v('ROTATE|' + o.rotate.join(','));

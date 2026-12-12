@@ -306,6 +306,9 @@ export default Engine =>
         getBulkCount() {
             try {
                 if (this.getHedgeSpec()) return 1;
+                // The Bulk button next to Run (td.bulk, only stored when above x1) wins over the number written in the bot.
+                const n = Number(typeof localStorage !== 'undefined' ? localStorage.getItem('td.bulk') : 1);
+                if (Number.isFinite(n) && n > 1) return Math.max(1, Math.min(20, Math.floor(n)));
                 const ws = typeof window !== 'undefined' && window.Blockly?.derivWorkspace;
                 const vars = ws && ws.getAllVariables ? ws.getAllVariables() : [];
                 for (const v of vars) {
@@ -313,8 +316,7 @@ export default Engine =>
                     const m = /^BULK\|(\d{1,2})$/.exec(name);
                     if (m) return Math.max(1, Math.min(20, Number(m[1])));
                 }
-                const n = Number(typeof localStorage !== 'undefined' ? localStorage.getItem('td.bulk') : 1);
-                return Number.isFinite(n) ? Math.max(1, Math.min(20, Math.floor(n))) : 1;
+                return 1;
             } catch (e) {
                 return 1;
             }
