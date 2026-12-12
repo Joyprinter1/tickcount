@@ -109,6 +109,22 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
     <p class="small muted" id="msg"></p>
   </section>
 
+  <section class="panel">
+    <details id="rc">
+      <summary style="font-weight:800;cursor:pointer;font-size:15px">Risk calculator</summary>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <p class="muted small">Shows how much you would have at risk if you lose several times in a row with a martingale. It uses the stake, bulk trades and markets set above.</p>
+        <div class="grid">
+          <label>Martingale (x after a loss)<input id="rcMult" type="number" min="1" step="0.1" inputmode="decimal" value="2"></label>
+          <label>Losses in a row<input id="rcSteps" type="number" min="1" max="12" step="1" inputmode="numeric" value="5"></label>
+        </div>
+        <div class="sum" id="rcSum"></div>
+        <div class="res" id="rcRows"></div>
+        <p class="muted small">Your balance needs to cover the last row to survive that many losses in a row. A win goes back to the first row.</p>
+      </div>
+    </details>
+  </section>
+
   <section class="panel" id="resP" hidden>
     <h2>Results</h2>
     <div class="total" id="tot">0.00</div>
@@ -140,7 +156,7 @@ $('#token').value=store.get('da.token','')||store.get('tickdesk.mytoken','');
 $('#appId').value=store.get('deriv_app_id','')||store.get('tickdesk.myappid','');
 $('#mkt').innerHTML=MARKETS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
 $('#mkt').value=MARKETS.some(m=>m[0]===st.mkt)?st.mkt:'R_100';st.mkt=$('#mkt').value;
-$('#vols').value=store.get('bt.vols','1');$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
+$('#rcMult').value=store.get('bt.rcMult','2');$('#rcSteps').value=store.get('bt.rcSteps','5');$('#vols').value=store.get('bt.vols','1');$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
 $('#acct').value=store.get('bt.acct','demo');
 const T=()=>TYPES.find(t=>t[0]===st.type)||TYPES[0];
 function drawTypes(){
@@ -155,6 +171,18 @@ function drawTypes(){
 $('#types').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.type=b.dataset.t;store.set('bt.type',st.type);drawTypes()};
 $('#digits').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.digit=+b.dataset.d;store.set('bt.digit',String(st.digit));drawTypes()};
 ['ticks','stake','copies','vols'].forEach(k=>$('#'+k).addEventListener('input',()=>{store.set('bt.'+k,$('#'+k).value);update()}));
+['rcMult','rcSteps'].forEach(k=>$('#'+k).addEventListener('input',()=>{store.set('bt.'+k,$('#'+k).value);risk()}));
+function risk(){
+  const p=params(),n=p.copies*p.vols,m=num('#rcMult',1,10,2),k=Math.round(num('#rcSteps',1,12,5));
+  let stake=p.stake,cum=0,out='';
+  for(let i=1;i<=k;i++){
+    const tot=Math.round(stake*n*100)/100;cum=Math.round((cum+tot)*100)/100;
+    out+='<div class="line"><span>Loss '+i+': '+stake.toFixed(2)+' x '+n+' = '+tot.toFixed(2)+'</span><b class="'+(i===k?'loss':'')+'">'+cum.toFixed(2)+' lost so far</b></div>';
+    stake=Math.round(stake*m*100)/100;
+  }
+  $('#rcRows').innerHTML=out;
+  $('#rcSum').textContent='If you lose '+k+' in a row you lose '+cum.toFixed(2)+' '+st.currency+'. The next trade would need '+(Math.round(stake*n*100)/100).toFixed(2)+'.';
+}
 $('#acct').onchange=()=>{store.set('bt.acct',$('#acct').value)};
 $('#mkt').onchange=()=>{st.mkt=$('#mkt').value;store.set('bt.mkt',st.mkt);st.digits=[];st.cur=null;$('#quote').textContent='--';drawDigits();pub()};
 $('#appId').addEventListener('input',()=>{const v=$('#appId').value.trim();v?store.set('deriv_app_id',v):store.del('deriv_app_id')});
@@ -176,6 +204,7 @@ function update(){
   B.innerHTML=t[4]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+n+'</small>';
   A.disabled=B.disabled=!ok;
   A.classList.remove('sure');B.classList.remove('sure');st.sure=null;
+  if(typeof risk==='function')risk();
 }
 
 /* ---------- live ticks (public feed, no token needed) ---------- */
