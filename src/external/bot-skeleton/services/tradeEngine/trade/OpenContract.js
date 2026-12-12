@@ -113,6 +113,25 @@ export default Engine =>
                     const ex = String(contract.exit_tick_display_value ?? contract.exit_tick ?? '');
                     const dg = parseInt(ex.slice(-1), 10);
                     this.switchState.digit = Number.isNaN(dg) ? -1 : dg;
+                    // Even/Odd recovery by analysis (variable PARITY|ANALYSIS): count the last 20 digits now, the next trade uses it.
+                    try {
+                        const sw = this.switchState;
+                        sw.pick = '';
+                        sw.pickNote = '';
+                        Promise.resolve(this.getLastDigitList ? this.getLastDigitList() : [])
+                            .then(list => {
+                                const w = (Array.isArray(list) ? list : []).slice(-20);
+                                if (w.length < 10) return;
+                                const odd = w.filter(d => d % 2 === 1).length;
+                                const even = w.length - odd;
+                                const side = odd === even ? (sw.digit % 2 === 1 ? 'DIGITODD' : 'DIGITEVEN') : odd > even ? 'DIGITODD' : 'DIGITEVEN';
+                                sw.pick = side;
+                                sw.pickNote = 'Analysis of the last ' + w.length + ' digits: ' + even + ' even, ' + odd + ' odd. Recovering with ' + (side === 'DIGITODD' ? 'Odd' : 'Even');
+                            })
+                            .catch(() => {});
+                    } catch (e) {
+                        // never let analysis affect the bot
+                    }
                 }
                 // Journal: how the last ticks ran and the digit the trade finished on (every bot)
                 try {
