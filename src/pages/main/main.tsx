@@ -1,4 +1,5 @@
 // @ts-nocheck — vendored bot code with known upstream type gaps; see AGENTS.md
+import BulkTrader from '../bulk-trader/bulk-trader';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import classNames from 'classnames';
 import { observer } from 'mobx-react-lite';
@@ -593,7 +594,7 @@ const AppWrapper = observer(() => {
                             >
                                 <div className='signals-wrapper'>
                                     {active_tab === BULK && (
-                                        <iframe className='signals-frame' src='/bulk-trader.html' title='Bulk Trader' />
+                                        <BulkTrader />
                                     )}
                                 </div>
                             </div>
