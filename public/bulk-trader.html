@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script src="/theme.js"></script>
+<title>Bulk Trader</title>
+<style>
+:root{--bg:#EDF0F3;--surface:#fff;--raise:#F2F5F8;--line:#D9DFE6;--fg:#101C26;--muted:#5B6977;--accent:#F0B03A;--on-accent:#1B1303;--win:#10915E;--loss:#D03A50;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1117;--surface:#131B23;--raise:#1A242E;--line:#26323E;--fg:#E7EDF2;--muted:#8997A6;--accent:#F2B544;--on-accent:#1A1303;--win:#37C98B;--loss:#F26A7E;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B1117;--surface:#131B23;--raise:#1A242E;--line:#26323E;--fg:#E7EDF2;--muted:#8997A6;--accent:#F2B544;--on-accent:#1A1303;--win:#37C98B;--loss:#F26A7E;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+.app{max-width:560px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:24px;line-height:1.15}h2{margin:0;font-size:15px}p{margin:0}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:13px;min-width:0}
+input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raise)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;min-width:48px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raise);font-weight:700}
+.chips button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:800}
+.btn.ghost{background:var(--raise);color:var(--fg);border:1px solid var(--line)}
+.btn:disabled{background:var(--raise);color:var(--muted);border:1px solid var(--line);cursor:not-allowed}
+.status{font-size:12.5px;font-weight:700}.status.ok{color:var(--win)}.status.bad{color:var(--loss)}.status.warn{color:var(--muted)}
+.tick{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.tick b{font-size:30px;font-variant-numeric:tabular-nums}
+.strip{display:flex;gap:4px;flex-wrap:wrap}
+.strip span{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+.strip .e{background:var(--win)}.strip .o{background:var(--loss)}.strip .n{background:var(--muted)}
+.freq{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.freq div{background:var(--raise);border-radius:10px;padding:6px 0;text-align:center;font-size:11px;color:var(--muted)}
+.freq b{display:block;font-size:16px;color:var(--fg)}
+.freq .cur{outline:2px solid var(--accent)}
+.sum{background:var(--raise);border-radius:12px;padding:10px 12px;font-weight:700}
+.buy{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.buy button{min-height:54px;border-radius:12px;font-weight:800;font-size:16px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.buy button small{font-weight:600;font-size:11.5px;opacity:.9}
+.buy .a{background:#12805A}.buy .b{background:#C23048}
+.buy button:disabled{background:var(--raise);color:var(--muted);border:1px solid var(--line);cursor:not-allowed}
+.buy button.sure{outline:3px solid var(--accent)}
+.res{display:flex;flex-direction:column;gap:6px}
+.res .line{display:flex;justify-content:space-between;gap:8px;background:var(--raise);border-radius:10px;padding:6px 10px;font-size:13px}
+.win{color:var(--win)}.loss{color:var(--loss)}
+.total{font-size:22px;font-weight:800}
+.risk{border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Bulk Trader</h1>
+    <p class="muted">Press once and several identical trades open together on the same market. The stake is per trade, so 3 trades of 1.00 put 3.00 at risk.</p>
+  </header>
+
+  <section class="panel" id="conn">
+    <h2>Your Deriv connection</h2>
+    <div class="grid">
+      <label>API token<input id="token" type="password" autocomplete="off" placeholder="Paste once, it is remembered"></label>
+      <label>App ID<input id="appId" inputmode="numeric" autocomplete="off" placeholder="App ID"></label>
+    </div>
+    <div class="grid">
+      <label>Account
+        <select id="acct"><option value="demo">Demo (practice)</option><option value="real">Real money</option></select>
+      </label>
+      <label>Balance<input id="bal" readonly value="Not connected"></label>
+    </div>
+    <div class="row">
+      <span class="status warn" id="cstat">Not connected</span>
+      <span style="display:flex;gap:8px"><button class="btn" id="connect">Connect</button><button class="btn ghost" id="forget">Forget</button></span>
+    </div>
+    <p class="muted small">Your token stays in this browser only. It is never sent to Joytrader. Use a token with the Trade permission.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Market</h2>
+    <label>Market<select id="mkt"></select></label>
+    <div class="tick"><span class="muted small">Current tick</span><b id="quote">--</b></div>
+    <div class="freq" id="freq"></div>
+    <div class="strip" id="strip"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Trade</h2>
+    <div class="chips" id="types"></div>
+    <div id="digitBox" hidden>
+      <p class="small muted" style="margin-bottom:6px" id="digitLabel">Digit</p>
+      <div class="chips" id="digits"></div>
+    </div>
+    <div class="grid">
+      <label>Ticks<input id="ticks" type="number" min="1" max="10" step="1" inputmode="numeric" value="1"></label>
+      <label>Stake per trade<input id="stake" type="number" min="0.35" step="0.01" inputmode="decimal" value="0.50"></label>
+    </div>
+    <label>Number of bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
+    <div class="sum" id="sum"></div>
+    <div class="buy">
+      <button class="a" id="buyA" disabled></button>
+      <button class="b" id="buyB" disabled></button>
+    </div>
+    <p class="small muted" id="msg"></p>
+  </section>
+
+  <section class="panel" id="resP" hidden>
+    <h2>Results</h2>
+    <div class="total" id="tot">0.00</div>
+    <div class="res" id="res"></div>
+  </section>
+
+  <p class="risk"><b>Please read:</b> all the trades in a bulk press win or lose together, so a bulk press is the same as one trade with a bigger stake. It does not improve your chances. Digits are random and no bot or page can promise wins. Test on Demo first. If Deriv refuses some of the trades (for example, too many at once), the results list says so.</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const MARKETS=[['R_10','Volatility 10'],['R_25','Volatility 25'],['R_50','Volatility 50'],['R_75','Volatility 75'],['R_100','Volatility 100'],['1HZ10V','Volatility 10 (1s)'],['1HZ15V','Volatility 15 (1s)'],['1HZ25V','Volatility 25 (1s)'],['1HZ30V','Volatility 30 (1s)'],['1HZ50V','Volatility 50 (1s)'],['1HZ75V','Volatility 75 (1s)'],['1HZ90V','Volatility 90 (1s)'],['1HZ100V','Volatility 100 (1s)']];
+// [id, label A, type A, label B, type B, needs digit, minimum ticks]
+const TYPES=[
+  ['eo','Even / Odd','Even','DIGITEVEN','Odd','DIGITODD',false,1],
+  ['ou','Over / Under','Over','DIGITOVER','Under','DIGITUNDER',true,1],
+  ['md','Matches / Differs','Matches','DIGITMATCH','Differs','DIGITDIFF',true,1],
+  ['rf','Rise / Fall','Rise','CALL','Fall','PUT',false,5]
+];
+const st={type:store.get('bt.type','eo'),digit:+store.get('bt.digit','2'),mkt:store.get('bt.mkt','R_100'),
+  auth:null,authWs:null,currency:'USD',open:false,pending:null,sure:null,digits:[],pip:2,pubWs:null,cur:null};
+const state={rid:100,calls:{},cons:{}};
+
+/* ---------- inputs ---------- */
+$('#token').value=store.get('da.token','')||store.get('tickdesk.mytoken','');
+$('#appId').value=store.get('deriv_app_id','')||store.get('tickdesk.myappid','');
+$('#mkt').innerHTML=MARKETS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
+$('#mkt').value=MARKETS.some(m=>m[0]===st.mkt)?st.mkt:'R_100';st.mkt=$('#mkt').value;
+$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
+$('#acct').value=store.get('bt.acct','demo');
+const T=()=>TYPES.find(t=>t[0]===st.type)||TYPES[0];
+function drawTypes(){
+  $('#types').innerHTML=TYPES.map(t=>`<button data-t="${t[0]}" aria-pressed="${t[0]===st.type}">${t[1]}</button>`).join('');
+  $('#digits').innerHTML=[0,1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" aria-pressed="${d===st.digit}">${d}</button>`).join('');
+  const t=T();$('#digitBox').hidden=!t[6];
+  $('#digitLabel').textContent=st.type==='ou'?'Over / Under digit':'Matches / Differs digit';
+  if(+$('#ticks').value<t[7])$('#ticks').value=t[7];
+  $('#ticks').min=t[7];
+  update();
+}
+$('#types').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.type=b.dataset.t;store.set('bt.type',st.type);drawTypes()};
+$('#digits').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.digit=+b.dataset.d;store.set('bt.digit',String(st.digit));drawTypes()};
+['ticks','stake','copies'].forEach(k=>$('#'+k).addEventListener('input',()=>{store.set('bt.'+k,$('#'+k).value);update()}));
+$('#acct').onchange=()=>{store.set('bt.acct',$('#acct').value)};
+$('#mkt').onchange=()=>{st.mkt=$('#mkt').value;store.set('bt.mkt',st.mkt);st.digits=[];st.cur=null;$('#quote').textContent='--';drawDigits();pub()};
+$('#appId').addEventListener('input',()=>{const v=$('#appId').value.trim();v?store.set('deriv_app_id',v):store.del('deriv_app_id')});
+
+const num=(id,a,b,d)=>{let v=parseFloat($(id).value);if(!isFinite(v))v=d;return Math.max(a,Math.min(b,v))};
+function params(){
+  const t=T();
+  return{ticks:Math.round(num('#ticks',t[7],10,t[7])),stake:Math.round(num('#stake',0.35,1000,0.5)*100)/100,copies:Math.round(num('#copies',1,20,1))};
+}
+function update(){
+  const p=params(),t=T(),total=(p.stake*p.copies).toFixed(2);
+  $('#sum').textContent=p.copies+' trade'+(p.copies>1?'s':'')+' x '+p.stake.toFixed(2)+' = '+total+' '+st.currency+' at risk per press';
+  const sfx=t[6]?' '+st.digit:'';
+  const ok=!!st.authWs&&!st.open;
+  const A=$('#buyA'),B=$('#buyB');
+  A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+p.copies+'</small>';
+  B.innerHTML=t[4]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+p.copies+'</small>';
+  A.disabled=B.disabled=!ok;
+  A.classList.remove('sure');B.classList.remove('sure');st.sure=null;
+}
+
+/* ---------- live ticks (public feed, no token needed) ---------- */
+function drawDigits(){
+  const cnt=Array(10).fill(0),w=st.digits.slice(-100);w.forEach(d=>cnt[d]++);
+  const last=w.length?w[w.length-1]:-1;
+  $('#freq').innerHTML=cnt.map((c,i)=>`<div class="${i===last?'cur':''}"><b>${i}</b>${w.length?(c*100/w.length).toFixed(1)+'%':'--'}</div>`).join('');
+  $('#strip').innerHTML=st.digits.slice(-15).map(d=>`<span class="${d%2?'o':'e'}">${d%2?'O':'E'}</span>`).join('');
+}
+let pubTimer=null;
+function pub(){
+  if(st.pubWs){const w=st.pubWs;st.pubWs=null;try{w.close()}catch(e){}}
+  clearTimeout(pubTimer);
+  let w;
+  try{w=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public')}catch(e){pubTimer=setTimeout(pub,3000);return}
+  st.pubWs=w;
+  w.onopen=()=>{w.send(JSON.stringify({ticks_history:st.mkt,count:100,end:'latest',style:'ticks',subscribe:1}))};
+  w.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.msg_type==='history'&&m.history&&m.echo_req&&m.echo_req.ticks_history===st.mkt){
+      st.pip=m.pip_size||2;st.digits=m.history.prices.map(q=>+Number(q).toFixed(st.pip).slice(-1));
+      const l=m.history.prices[m.history.prices.length-1];if(l!==undefined){st.cur=l;$('#quote').textContent=Number(l).toFixed(st.pip)}
+      drawDigits();
+    }else if(m.msg_type==='tick'&&m.tick&&m.tick.symbol===st.mkt){
+      st.pip=m.tick.pip_size||st.pip;st.cur=m.tick.quote;$('#quote').textContent=Number(m.tick.quote).toFixed(st.pip);
+      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));if(st.digits.length>200)st.digits.shift();drawDigits();
+    }
+  };
+  w.onclose=()=>{if(st.pubWs===w){st.pubWs=null;pubTimer=setTimeout(pub,3000)}};
+}
+
+/* ---------- authenticated connection ---------- */
+function setStatus(t,c){$('#cstat').textContent=t;$('#cstat').className='status '+c}
+async function connect(){
+  const token=$('#token').value.trim(),appId=$('#appId').value.trim();
+  if(!token||!appId){setStatus('Paste your token and App ID first','bad');return}
+  store.set('da.token',token);store.set('deriv_app_id',appId);
+  if(st.authWs){const w=st.authWs;st.authWs=null;try{w.close()}catch(e){}}
+  setStatus('Connecting...','warn');
+  try{
+    const H={'Authorization':'Bearer '+token,'Deriv-App-ID':appId};
+    const r=await fetch('https://api.derivws.com/trading/v1/options/accounts',{headers:H});
+    let d=null;try{d=await r.json()}catch(e){}
+    if(!r.ok)throw new Error((d&&d.errors&&d.errors[0]&&d.errors[0].message)||(d&&d.error&&d.error.message)||('HTTP '+r.status));
+    const list=Array.isArray(d&&d.data)?d.data:(Array.isArray(d&&d.data&&d.data.accounts)?d.data.accounts:[]);
+    const want=$('#acct').value;
+    const isDemo=a=>String(a.account_type||a.type||'').toLowerCase().includes('demo')||String(a.is_demo??a.demo)==='true';
+    const pick=list.find(a=>want==='demo'?isDemo(a):!isDemo(a));
+    if(!pick)throw new Error('No '+(want==='demo'?'demo':'real')+' account found on this token');
+    const id=String(pick.account_id||pick.id||'');
+    st.currency=pick.currency||'USD';
+    const o=await fetch('https://api.derivws.com/trading/v1/options/accounts/'+encodeURIComponent(id)+'/otp',{method:'POST',headers:H});
+    let od=null;try{od=await o.json()}catch(e){}
+    if(!o.ok)throw new Error((od&&od.errors&&od.errors[0]&&od.errors[0].message)||('HTTP '+o.status));
+    const url=od&&od.data&&od.data.url;if(!url)throw new Error('Deriv did not return a connection');
+    const w=new WebSocket(url);st.authWs=w;
+    w.onopen=()=>{setStatus('Connected to '+id+' ('+(want==='demo'?'Demo':'REAL')+')','ok');w.send(JSON.stringify({balance:1,subscribe:1,req_id:++state.rid}));update()};
+    w.onmessage=onMsg;
+    w.onerror=()=>setStatus('Connection error','bad');
+    w.onclose=()=>{if(st.authWs===w){st.authWs=null;setStatus('Disconnected. Press Connect again','warn');$('#bal').value='Not connected';update()}};
+  }catch(e){st.authWs=null;setStatus('Failed: '+(e&&e.message||'unknown'),'bad');update()}
+}
+$('#connect').onclick=connect;
+$('#forget').onclick=()=>{
+  if(st.authWs){const w=st.authWs;st.authWs=null;try{w.close()}catch(e){}}
+  ['da.token','deriv_app_id'].forEach(store.del);$('#token').value='';$('#appId').value='';$('#bal').value='Not connected';setStatus('Token and App ID removed from this browser','warn');update();
+};
+
+/* ---------- placing the bulk ---------- */
+const rows=[];
+function drawRes(){
+  $('#resP').hidden=!rows.length;
+  let tot=0,done=0;
+  $('#res').innerHTML=rows.map((r,i)=>{
+    if(r.profit!==null){tot+=r.profit;done++}
+    const txt=r.err?('Refused: '+r.err):r.profit===null?(r.id?'Open...':'Sending...'):(r.profit>=0?'Won +':'Lost ')+r.profit.toFixed(2);
+    const cls=r.err?'loss':r.profit===null?'':(r.profit>=0?'win':'loss');
+    return `<div class="line"><span>#${i+1} ${r.label}</span><b class="${cls}">${txt}</b></div>`;
+  }).join('');
+  $('#tot').textContent=(tot>=0?'+':'')+tot.toFixed(2)+' '+st.currency;
+  $('#tot').className='total '+(tot>0?'win':tot<0?'loss':'');
+  st.open=rows.some(r=>!r.err&&r.profit===null);
+  update();
+}
+function onMsg(e){
+  let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(m.msg_type==='balance'&&m.balance){$('#bal').value=Number(m.balance.balance).toFixed(2)+' '+(m.balance.currency||'')}
+  const rid=m.echo_req&&m.echo_req.req_id,row=state.calls[rid];
+  if(m.msg_type==='buy'||(row&&m.error&&!m.msg_type)){
+    if(!row)return;
+    if(m.error){row.err=m.error.message||'error';row.profit=null}
+    else if(m.buy){row.id=String(m.buy.contract_id);state.cons[row.id]=row;
+      st.authWs&&st.authWs.send(JSON.stringify({proposal_open_contract:1,contract_id:m.buy.contract_id,subscribe:1,req_id:++state.rid}))}
+    drawRes();return;
+  }
+  if(m.error&&row){row.err=m.error.message||'error';drawRes();return}
+  if(m.msg_type==='proposal_open_contract'&&m.proposal_open_contract){
+    const c=m.proposal_open_contract,r=state.cons[String(c.contract_id)];
+    if(r&&(c.is_sold===1||c.status==='won'||c.status==='lost')&&r.profit===null){r.profit=Number(c.profit);drawRes()}
+  }
+}
+function place(side){
+  const t=T(),p=params(),w=st.authWs;
+  if(!w||st.open)return;
+  const real=$('#acct').value==='real';
+  const btn=side==='A'?$('#buyA'):$('#buyB');
+  if(real&&st.sure!==side){
+    st.sure=side;btn.classList.add('sure');$('#msg').textContent='Real money. Tap the same button again within 4 seconds to confirm '+(p.stake*p.copies).toFixed(2)+' '+st.currency+'.';
+    setTimeout(()=>{if(st.sure===side){st.sure=null;btn.classList.remove('sure');$('#msg').textContent=''}},4000);return;
+  }
+  st.sure=null;btn.classList.remove('sure');$('#msg').textContent='';
+  const type=side==='A'?t[3]:t[5],label=(side==='A'?t[2]:t[4])+(st.type==='ou'||st.type==='md'?' '+st.digit:'');
+  rows.length=0;state.calls={};state.cons={};
+  const par={amount:p.stake,basis:'stake',contract_type:type,currency:st.currency,duration:p.ticks,duration_unit:'t',underlying_symbol:st.mkt};
+  if(t[6])par.barrier=String(st.digit);
+  st.open=true;
+  for(let i=0;i<p.copies;i++){
+    const rq=++state.rid,row={label,id:'',profit:null,err:''};
+    rows.push(row);state.calls[rq]=row;
+    w.send(JSON.stringify({buy:'1',price:p.stake,parameters:par,req_id:rq}));
+  }
+  drawRes();
+}
+$('#buyA').onclick=()=>place('A');
+$('#buyB').onclick=()=>place('B');
+
+drawTypes();drawDigits();pub();
+if($('#token').value&&$('#appId').value){/* auto connect only when both are saved */connect()}
+})();
+</script>
+</body>
+</html>

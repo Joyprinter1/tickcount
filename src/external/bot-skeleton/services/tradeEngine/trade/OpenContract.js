@@ -18,7 +18,15 @@ export default Engine =>
                         this.hedgeData = contract;
                         // Show the hedge leg as its own row (own stake and result) in Transactions.
                         broadcastContract({ accountID: api_base.account_info.loginid, ...contract });
-                        if (contract.is_sold) this.flushHedge();
+                        if (contract.is_sold && this.bulkDone?.() !== false) this.flushHedge();
+                        return;
+                    }
+
+                    // Bulk trading: extra identical contracts bought next to the main one (see Purchase.js).
+                    if (contract && this.bulkIds && this.bulkIds.includes(contract.contract_id)) {
+                        this.bulkData[contract.contract_id] = contract;
+                        broadcastContract({ accountID: api_base.account_info.loginid, ...contract });
+                        if (contract.is_sold) this.afterBulkLeg();
                         return;
                     }
 
@@ -27,7 +35,7 @@ export default Engine =>
                     }
 
                     // Wait until both legs of a hedge have finished, then report them as one trade.
-                    if (contract.is_sold && this.hedgeContractId && !this.hedgeData?.is_sold) {
+                    if (contract.is_sold && ((this.hedgeContractId && !this.hedgeData?.is_sold) || !this.bulkDone?.())) {
                         this.hedgeWaiting = contract;
                         clearTimeout(this.hedgePoll);
                         this.hedgePoll = setTimeout(() => {
@@ -35,8 +43,15 @@ export default Engine =>
                             if (this.hedgeContractId && this.hedgeContractId !== 'pending') {
                                 api_base.api.send({ proposal_open_contract: 1, contract_id: this.hedgeContractId });
                             }
+                            (this.bulkIds || []).forEach(id => {
+                                if (!this.bulkData?.[id]?.is_sold) {
+                                    api_base.api.send({ proposal_open_contract: 1, contract_id: id });
+                                }
+                            });
                             this.hedgePoll = setTimeout(() => {
                                 this.hedgeContractId = '';
+                                this.bulkIds = (this.bulkIds || []).filter(id => this.bulkData?.[id]?.is_sold);
+                                this.bulkPending = 0;
                                 this.flushHedge();
                             }, 20000);
                         }, 8000);
@@ -57,10 +72,21 @@ export default Engine =>
             this.processOpenContract(waiting);
         }
 
+        // Called when a bulk copy has finished (or failed). Once every leg is done the waiting main contract is reported.
+        afterBulkLeg() {
+            const hedgeOpen = this.hedgeContractId && !this.hedgeData?.is_sold;
+            if (this.bulkDone() && !hedgeOpen) this.flushHedge();
+        }
+
         mergeHedge(contract) {
             const h = this.hedgeData;
-            if (!this.hedgeContractId || !h || !h.is_sold) return contract;
-            const add = key => (Number(contract[key]) || 0) + (Number(h[key]) || 0);
+            const legs = [];
+            if (this.hedgeContractId && h && h.is_sold) legs.push(h);
+            (this.bulkIds || []).forEach(id => {
+                if (this.bulkData?.[id]?.is_sold) legs.push(this.bulkData[id]);
+            });
+            if (!legs.length) return contract;
+            const add = key => (Number(contract[key]) || 0) + legs.reduce((sum, l) => sum + (Number(l[key]) || 0), 0);
             return {
                 ...contract,
                 buy_price: add('buy_price'),
@@ -116,6 +142,9 @@ export default Engine =>
                 this.contractId = '';
                 this.hedgeContractId = '';
                 this.hedgeData = null;
+                this.bulkIds = [];
+                this.bulkData = {};
+                this.bulkPending = 0;
                 clearTimeout(this.transaction_recovery_timeout);
                 this.updateTotals(contract);
                 contractStatus({
