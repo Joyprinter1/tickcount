@@ -71,7 +71,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
   <section class="panel">
     <h2>Market</h2>
     <label>Market<select id="mkt"></select></label>
-    <div class="tick"><span class="muted small">Current tick</span><b id="quote">--</b></div>
+    <div class="tick"><label style="flex-direction:row;align-items:center;gap:8px">Ticks to analyse<select id="win" style="width:auto;min-height:38px"><option>50</option><option>100</option><option>150</option><option>200</option><option>500</option><option>1000</option></select></label><b id="quote">--</b></div>
     <div class="freq" id="freq"></div>
     <div class="legend"><span>&#x1F49A; Highest</span><span>&#x1F499; 2nd highest</span><span>&#x1F9E1; 2nd least</span><span>&#x2665;&#xFE0F; Least</span><span id="winTxt"></span></div>
     <div class="strip" id="strip"></div>
@@ -139,12 +139,13 @@ const TYPES=[
   ['md','Matches / Differs','Matches','DIGITMATCH','Differs','DIGITDIFF',true,1],
   ['rf','Rise / Fall','Rise','CALL','Fall','PUT',false,5]
 ];
-const st={type:store.get('bt.type','eo'),digit:+store.get('bt.digit','2'),mkt:store.get('bt.mkt','R_100'),
+const st={win:+store.get('bt.win','100')||100,type:store.get('bt.type','eo'),digit:+store.get('bt.digit','2'),mkt:store.get('bt.mkt','R_100'),
   acct:{connected:false,is_virtual:true,loginid:'',currency:'USD',balance:''},currency:'USD',open:false,quotes:[],pending:null,sure:null,digits:[],pip:2,pubWs:null,cur:null};
 const state={rid:100,calls:{},cons:{}};
 
 /* ---------- inputs ---------- */
 $('#mkt').innerHTML=MARKETS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
+$('#win').value=String(st.win);$('#win').onchange=()=>{st.win=+$('#win').value||100;store.set('bt.win',String(st.win));st.digits=[];st.quotes=[];drawDigits();pub()};
 $('#mkt').value=MARKETS.some(m=>m[0]===st.mkt)?st.mkt:'R_100';st.mkt=$('#mkt').value;
 $('#rcMult').value=store.get('bt.rcMult','2');$('#rcSteps').value=store.get('bt.rcSteps','5');$('#vols').value=store.get('bt.vols','1');$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
 const T=()=>TYPES.find(t=>t[0]===st.type)||TYPES[0];
@@ -190,7 +191,7 @@ function update(){
   if(st.type==='eo'){const e=cnt.reduce((q,c,i)=>q+(i%2?0:c),0);pa=P(e,total);pb=P(total-e,total)}
   else if(st.type==='ou'){const o=cnt.reduce((q,c,i)=>q+(i>st.digit?c:0),0),u=cnt.reduce((q,c,i)=>q+(i<st.digit?c:0),0);pa=P(o,total);pb=P(u,total)}
   else if(st.type==='md'){pa=P(cnt[st.digit],total);pb=P(total-cnt[st.digit],total)}
-  else{let u=0,d=0;for(let i=Math.max(1,st.quotes.length-100);i<st.quotes.length;i++){if(st.quotes[i]>st.quotes[i-1])u++;else if(st.quotes[i]<st.quotes[i-1])d++}pa=P(u,u+d);pb=P(d,u+d)}
+  else{let u=0,d=0;for(let i=Math.max(1,st.quotes.length-st.win);i<st.quotes.length;i++){if(st.quotes[i]>st.quotes[i-1])u++;else if(st.quotes[i]<st.quotes[i-1])d++}pa=P(u,u+d);pb=P(d,u+d)}
   const ok=st.acct.connected&&!st.open;
   const A=$('#buyA'),B=$('#buyB');
   A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+' <span style="opacity:.9">'+pa+'</span><small>x'+n+' trades</small>';
@@ -202,7 +203,7 @@ function update(){
 
 /* ---------- live ticks (public feed, no token needed) ---------- */
 function digitStats(){
-  const w=st.digits.slice(-100),cnt=Array(10).fill(0);w.forEach(d=>cnt[d]++);
+  const w=st.digits.slice(-st.win),cnt=Array(10).fill(0);w.forEach(d=>cnt[d]++);
   return{w,cnt,total:w.length||1};
 }
 function drawDigits(){
@@ -210,7 +211,7 @@ function drawDigits(){
   const rk=[...Array(10).keys()].sort((a,b)=>cnt[b]-cnt[a]||a-b);
   const tag={};tag[rk[0]]=['hi','\u{1F49A} Highest'];tag[rk[1]]=['h2','\u{1F499} 2nd'];tag[rk[8]]=['l2','\u{1F9E1} 2nd least'];tag[rk[9]]=['lo','\u2665\uFE0F Least'];
   $('#freq').innerHTML=cnt.map((c,i)=>{const t=w.length?tag[i]:null;return `<div class="${t?t[0]:''} ${i===last?'cur':''}"><b>${i}</b>${w.length?(c*100/w.length).toFixed(1)+'%':'--'}<i>${t?t[1]:''}</i></div>`}).join('');
-  $('#winTxt').textContent=w.length?'Last '+w.length+' ticks':'';
+  $('#winTxt').textContent=w.length<st.win?'Loaded '+w.length+' of '+st.win+' ticks':'';
   $('#strip').innerHTML=st.digits.slice(-15).map(d=>`<span class="${d%2?'o':'e'}">${d%2?'O':'E'}</span>`).join('');
   update();
 }
@@ -221,7 +222,7 @@ function pub(){
   let w;
   try{w=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public')}catch(e){pubTimer=setTimeout(pub,3000);return}
   st.pubWs=w;
-  w.onopen=()=>{w.send(JSON.stringify({ticks_history:st.mkt,count:100,end:'latest',style:'ticks',subscribe:1}))};
+  w.onopen=()=>{w.send(JSON.stringify({ticks_history:st.mkt,count:st.win,end:'latest',style:'ticks',subscribe:1}))};
   w.onmessage=e=>{
     let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.msg_type==='history'&&m.history&&m.echo_req&&m.echo_req.ticks_history===st.mkt){
@@ -230,7 +231,7 @@ function pub(){
       drawDigits();
     }else if(m.msg_type==='tick'&&m.tick&&m.tick.symbol===st.mkt){
       st.pip=m.tick.pip_size||st.pip;st.cur=m.tick.quote;$('#quote').textContent=Number(m.tick.quote).toFixed(st.pip);
-      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));if(st.digits.length>200)st.digits.shift();st.quotes.push(Number(m.tick.quote));if(st.quotes.length>200)st.quotes.shift();drawDigits();
+      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));while(st.digits.length>st.win+60)st.digits.shift();st.quotes.push(Number(m.tick.quote));while(st.quotes.length>st.win+60)st.quotes.shift();drawDigits();
     }
   };
   w.onclose=()=>{if(st.pubWs===w){st.pubWs=null;pubTimer=setTimeout(pub,3000)}};
