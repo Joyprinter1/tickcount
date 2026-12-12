@@ -20,6 +20,7 @@ h1{margin:0;font-size:24px;line-height:1.15}h2{margin:0;font-size:15px}p{margin:
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:13px;min-width:0}
 input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raise)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:40px;min-width:48px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raise);font-weight:700}
 .chips button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -54,6 +55,9 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
 .res .line{display:flex;justify-content:space-between;gap:8px;background:var(--raise);border-radius:10px;padding:6px 10px;font-size:13px}
 .win{color:var(--win)}.loss{color:var(--loss)}
 .total{font-size:22px;font-weight:800}
+.buywrap{position:sticky;bottom:0;z-index:5;background:var(--surface);margin:0 -14px -14px;padding:10px 14px 12px;border-top:1px solid var(--line);border-radius:0 0 16px 16px;display:flex;flex-direction:column;gap:6px}
+.buywrap p{min-height:0}
+.buywrap p:empty{display:none}
 .risk{border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:12.5px}
 </style>
 </head>
@@ -61,7 +65,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
 <div class="app">
   <header>
     <h1>Bulk Trader</h1>
-    <p class="muted">Press once and several identical trades open together on the same market. The stake is per trade, so 3 trades of 1.00 put 3.00 at risk.</p>
+    <p class="muted small">One tap opens several identical trades. The stake is per trade.</p>
   </header>
 
   <section class="panel" id="conn" hidden>
@@ -69,36 +73,35 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
   </section>
 
   <section class="panel">
-    <h2>Market</h2>
-    <label>Market<select id="mkt"></select></label>
-    <div class="tick"><span class="muted small">Current tick</span><b id="quote">--</b></div>
-    <div class="freq" id="freq"></div>
-    <div class="legend"><span>&#x1F49A; Highest</span><span>&#x1F499; 2nd highest</span><span>&#x1F9E1; 2nd least</span><span>&#x2665;&#xFE0F; Least</span><span id="winTxt"></span></div>
-    <div class="strip" id="strip"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Trade</h2>
+    <div class="grid">
+      <label>Market<select id="mkt"></select></label>
+      <label>Markets at once<input id="vols" type="number" min="1" max="5" step="1" inputmode="numeric" value="1"></label>
+    </div>
     <div class="chips" id="types"></div>
     <div id="digitBox" hidden>
-      <p class="small muted" style="margin-bottom:6px" id="digitLabel">Digit</p>
       <div class="chips" id="digits"></div>
     </div>
-    <div class="grid">
+    <div class="grid3">
       <label>Ticks<input id="ticks" type="number" min="1" max="10" step="1" inputmode="numeric" value="1"></label>
-      <label>Stake per trade<input id="stake" type="number" min="0.35" step="0.01" inputmode="decimal" value="0.50"></label>
-    </div>
-    <div class="grid">
-      <label>Number of bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
-      <label>Number of markets<input id="vols" type="number" min="1" max="5" step="1" inputmode="numeric" value="1"></label>
+      <label>Stake each<input id="stake" type="number" min="0.35" step="0.01" inputmode="decimal" value="0.50"></label>
+      <label>Bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
     </div>
     <p class="small muted" id="volnote"></p>
     <div class="sum" id="sum"></div>
-    <div class="buy">
-      <button class="a" id="buyA" disabled></button>
-      <button class="b" id="buyB" disabled></button>
+  </section>
+
+  <section class="panel" id="digitsP">
+    <div class="tick"><label style="flex-direction:row;align-items:center;gap:8px">Ticks to analyse<select id="win" style="width:auto;min-height:38px"><option>50</option><option>100</option><option>150</option><option>200</option><option>500</option><option>1000</option></select></label><b id="quote">--</b></div>
+    <div class="freq" id="freq"></div>
+    <div class="legend"><span>&#x1F49A; Highest</span><span>&#x1F499; 2nd highest</span><span>&#x1F9E1; 2nd least</span><span>&#x2665;&#xFE0F; Least</span><span id="winTxt"></span></div>
+    <div class="strip" id="strip"></div>
+    <div class="buywrap">
+      <div class="buy">
+        <button class="a" id="buyA" disabled></button>
+        <button class="b" id="buyB" disabled></button>
+      </div>
+      <p class="small muted" id="msg"></p>
     </div>
-    <p class="small muted" id="msg"></p>
   </section>
 
   <section class="panel">
@@ -139,12 +142,13 @@ const TYPES=[
   ['md','Matches / Differs','Matches','DIGITMATCH','Differs','DIGITDIFF',true,1],
   ['rf','Rise / Fall','Rise','CALL','Fall','PUT',false,5]
 ];
-const st={type:store.get('bt.type','eo'),digit:+store.get('bt.digit','2'),mkt:store.get('bt.mkt','R_100'),
+const st={win:+store.get('bt.win','100')||100,type:store.get('bt.type','eo'),digit:+store.get('bt.digit','2'),mkt:store.get('bt.mkt','R_100'),
   acct:{connected:false,is_virtual:true,loginid:'',currency:'USD',balance:''},currency:'USD',open:false,quotes:[],pending:null,sure:null,digits:[],pip:2,pubWs:null,cur:null};
 const state={rid:100,calls:{},cons:{}};
 
 /* ---------- inputs ---------- */
 $('#mkt').innerHTML=MARKETS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
+$('#win').value=String(st.win);$('#win').onchange=()=>{st.win=+$('#win').value||100;store.set('bt.win',String(st.win));st.digits=[];st.quotes=[];drawDigits();pub()};
 $('#mkt').value=MARKETS.some(m=>m[0]===st.mkt)?st.mkt:'R_100';st.mkt=$('#mkt').value;
 $('#rcMult').value=store.get('bt.rcMult','2');$('#rcSteps').value=store.get('bt.rcSteps','5');$('#vols').value=store.get('bt.vols','1');$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
 const T=()=>TYPES.find(t=>t[0]===st.type)||TYPES[0];
@@ -152,7 +156,6 @@ function drawTypes(){
   $('#types').innerHTML=TYPES.map(t=>`<button data-t="${t[0]}" aria-pressed="${t[0]===st.type}">${t[1]}</button>`).join('');
   $('#digits').innerHTML=[0,1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" aria-pressed="${d===st.digit}">${d}</button>`).join('');
   const t=T();$('#digitBox').hidden=!t[6];
-  $('#digitLabel').textContent=st.type==='ou'?'Over / Under digit':'Matches / Differs digit';
   if(+$('#ticks').value<t[7])$('#ticks').value=t[7];
   $('#ticks').min=t[7];
   update();
@@ -190,7 +193,7 @@ function update(){
   if(st.type==='eo'){const e=cnt.reduce((q,c,i)=>q+(i%2?0:c),0);pa=P(e,total);pb=P(total-e,total)}
   else if(st.type==='ou'){const o=cnt.reduce((q,c,i)=>q+(i>st.digit?c:0),0),u=cnt.reduce((q,c,i)=>q+(i<st.digit?c:0),0);pa=P(o,total);pb=P(u,total)}
   else if(st.type==='md'){pa=P(cnt[st.digit],total);pb=P(total-cnt[st.digit],total)}
-  else{let u=0,d=0;for(let i=Math.max(1,st.quotes.length-100);i<st.quotes.length;i++){if(st.quotes[i]>st.quotes[i-1])u++;else if(st.quotes[i]<st.quotes[i-1])d++}pa=P(u,u+d);pb=P(d,u+d)}
+  else{let u=0,d=0;for(let i=Math.max(1,st.quotes.length-st.win);i<st.quotes.length;i++){if(st.quotes[i]>st.quotes[i-1])u++;else if(st.quotes[i]<st.quotes[i-1])d++}pa=P(u,u+d);pb=P(d,u+d)}
   const ok=st.acct.connected&&!st.open;
   const A=$('#buyA'),B=$('#buyB');
   A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+' <span style="opacity:.9">'+pa+'</span><small>x'+n+' trades</small>';
@@ -202,7 +205,7 @@ function update(){
 
 /* ---------- live ticks (public feed, no token needed) ---------- */
 function digitStats(){
-  const w=st.digits.slice(-100),cnt=Array(10).fill(0);w.forEach(d=>cnt[d]++);
+  const w=st.digits.slice(-st.win),cnt=Array(10).fill(0);w.forEach(d=>cnt[d]++);
   return{w,cnt,total:w.length||1};
 }
 function drawDigits(){
@@ -210,7 +213,7 @@ function drawDigits(){
   const rk=[...Array(10).keys()].sort((a,b)=>cnt[b]-cnt[a]||a-b);
   const tag={};tag[rk[0]]=['hi','\u{1F49A} Highest'];tag[rk[1]]=['h2','\u{1F499} 2nd'];tag[rk[8]]=['l2','\u{1F9E1} 2nd least'];tag[rk[9]]=['lo','\u2665\uFE0F Least'];
   $('#freq').innerHTML=cnt.map((c,i)=>{const t=w.length?tag[i]:null;return `<div class="${t?t[0]:''} ${i===last?'cur':''}"><b>${i}</b>${w.length?(c*100/w.length).toFixed(1)+'%':'--'}<i>${t?t[1]:''}</i></div>`}).join('');
-  $('#winTxt').textContent=w.length?'Last '+w.length+' ticks':'';
+  $('#winTxt').textContent=w.length<st.win?'Loaded '+w.length+' of '+st.win+' ticks':'';
   $('#strip').innerHTML=st.digits.slice(-15).map(d=>`<span class="${d%2?'o':'e'}">${d%2?'O':'E'}</span>`).join('');
   update();
 }
@@ -221,7 +224,7 @@ function pub(){
   let w;
   try{w=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public')}catch(e){pubTimer=setTimeout(pub,3000);return}
   st.pubWs=w;
-  w.onopen=()=>{w.send(JSON.stringify({ticks_history:st.mkt,count:100,end:'latest',style:'ticks',subscribe:1}))};
+  w.onopen=()=>{w.send(JSON.stringify({ticks_history:st.mkt,count:st.win,end:'latest',style:'ticks',subscribe:1}))};
   w.onmessage=e=>{
     let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.msg_type==='history'&&m.history&&m.echo_req&&m.echo_req.ticks_history===st.mkt){
@@ -230,7 +233,7 @@ function pub(){
       drawDigits();
     }else if(m.msg_type==='tick'&&m.tick&&m.tick.symbol===st.mkt){
       st.pip=m.tick.pip_size||st.pip;st.cur=m.tick.quote;$('#quote').textContent=Number(m.tick.quote).toFixed(st.pip);
-      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));if(st.digits.length>200)st.digits.shift();st.quotes.push(Number(m.tick.quote));if(st.quotes.length>200)st.quotes.shift();drawDigits();
+      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));while(st.digits.length>st.win+60)st.digits.shift();st.quotes.push(Number(m.tick.quote));while(st.quotes.length>st.win+60)st.quotes.shift();drawDigits();
     }
   };
   w.onclose=()=>{if(st.pubWs===w){st.pubWs=null;pubTimer=setTimeout(pub,3000)}};

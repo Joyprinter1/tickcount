@@ -10,7 +10,7 @@ type TBuyRequest = { rid: number; price: number; parameters: Record<string, unkn
  * trades through the account the user is already logged in with (the same connection the bots use).
  */
 const BulkTrader = observer(() => {
-    const { client } = useStore();
+    const { client, transactions } = useStore();
     const frame = React.useRef<HTMLIFrameElement>(null);
     const tracked = React.useRef<Set<number>>(new Set());
 
@@ -44,6 +44,12 @@ const BulkTrader = observer(() => {
             if (data?.msg_type !== 'proposal_open_contract') return;
             const contract = data.proposal_open_contract;
             if (!contract || !tracked.current.has(Number(contract.contract_id))) return;
+            // Show the trade in the run panel (Transactions and Summary), the same way a bot's trades appear.
+            try {
+                transactions.onBotContractEvent({ accountID: api_base.account_info?.loginid, ...contract });
+            } catch (e) {
+                // the page still gets its result below
+            }
             post({
                 type: 'poc',
                 contract: {
@@ -55,7 +61,7 @@ const BulkTrader = observer(() => {
             });
         });
         return () => subscription?.unsubscribe?.();
-    }, [post, client?.loginid]);
+    }, [post, client?.loginid, transactions]);
 
     // buy requests from the page
     React.useEffect(() => {
