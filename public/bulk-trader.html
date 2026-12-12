@@ -64,7 +64,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
     <p class="muted">Press once and several identical trades open together on the same market. The stake is per trade, so 3 trades of 1.00 put 3.00 at risk.</p>
   </header>
 
-  <section class="panel" id="conn">
+  <section class="panel" id="conn" hidden>
     <div class="row"><div><h2>Account</h2><p class="small muted" id="acctTxt">Checking your Joytrader login...</p></div><b id="bal" class="total" style="font-size:18px"></b></div>
   </section>
 
@@ -242,6 +242,7 @@ function showAcct(){
   const a=st.acct;st.currency=a.currency||'USD';
   $('#acctTxt').textContent=a.connected?(a.loginid+' ('+(a.is_virtual?'Demo, practice money':'REAL money')+')'):'Not logged in. Log in to Joytrader (top right) to trade.';
   $('#bal').textContent=a.connected&&a.balance!==''?Number(a.balance).toFixed(2)+' '+(a.currency||''):'';
+  if(!a.connected)$('#msg').textContent='Log in to Joytrader (top right) to trade.';else if($('#msg').textContent.indexOf('Log in')===0)$('#msg').textContent='';
   update();
 }
 
