@@ -96,7 +96,11 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
       <label>Ticks<input id="ticks" type="number" min="1" max="10" step="1" inputmode="numeric" value="1"></label>
       <label>Stake per trade<input id="stake" type="number" min="0.35" step="0.01" inputmode="decimal" value="0.50"></label>
     </div>
-    <label>Number of bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
+    <div class="grid">
+      <label>Number of bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
+      <label>Number of markets<input id="vols" type="number" min="1" max="5" step="1" inputmode="numeric" value="1"></label>
+    </div>
+    <p class="small muted" id="volnote"></p>
     <div class="sum" id="sum"></div>
     <div class="buy">
       <button class="a" id="buyA" disabled></button>
@@ -111,7 +115,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
     <div class="res" id="res"></div>
   </section>
 
-  <p class="risk"><b>Please read:</b> all the trades in a bulk press win or lose together, so a bulk press is the same as one trade with a bigger stake. It does not improve your chances. Digits are random and no bot or page can promise wins. Test on Demo first. If Deriv refuses some of the trades (for example, too many at once), the results list says so.</p>
+  <p class="risk"><b>Please read:</b> all the trades in a bulk press win or lose together, so on one market a bulk press is the same as one trade with a bigger stake. With more than one market, each market has its own result. It does not improve your chances. Digits are random and no bot or page can promise wins. Test on Demo first. If Deriv refuses some of the trades (for example, too many at once), the results list says so.</p>
 </div>
 
 <script>
@@ -136,7 +140,7 @@ $('#token').value=store.get('da.token','')||store.get('tickdesk.mytoken','');
 $('#appId').value=store.get('deriv_app_id','')||store.get('tickdesk.myappid','');
 $('#mkt').innerHTML=MARKETS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
 $('#mkt').value=MARKETS.some(m=>m[0]===st.mkt)?st.mkt:'R_100';st.mkt=$('#mkt').value;
-$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
+$('#vols').value=store.get('bt.vols','1');$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
 $('#acct').value=store.get('bt.acct','demo');
 const T=()=>TYPES.find(t=>t[0]===st.type)||TYPES[0];
 function drawTypes(){
@@ -150,24 +154,26 @@ function drawTypes(){
 }
 $('#types').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.type=b.dataset.t;store.set('bt.type',st.type);drawTypes()};
 $('#digits').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.digit=+b.dataset.d;store.set('bt.digit',String(st.digit));drawTypes()};
-['ticks','stake','copies'].forEach(k=>$('#'+k).addEventListener('input',()=>{store.set('bt.'+k,$('#'+k).value);update()}));
+['ticks','stake','copies','vols'].forEach(k=>$('#'+k).addEventListener('input',()=>{store.set('bt.'+k,$('#'+k).value);update()}));
 $('#acct').onchange=()=>{store.set('bt.acct',$('#acct').value)};
 $('#mkt').onchange=()=>{st.mkt=$('#mkt').value;store.set('bt.mkt',st.mkt);st.digits=[];st.cur=null;$('#quote').textContent='--';drawDigits();pub()};
 $('#appId').addEventListener('input',()=>{const v=$('#appId').value.trim();v?store.set('deriv_app_id',v):store.del('deriv_app_id')});
 
+function mktList(n){const i=MARKETS.findIndex(m=>m[0]===st.mkt);const out=[];for(let k=0;k<n;k++)out.push(MARKETS[(i+k)%MARKETS.length]);return out}
 const num=(id,a,b,d)=>{let v=parseFloat($(id).value);if(!isFinite(v))v=d;return Math.max(a,Math.min(b,v))};
 function params(){
   const t=T();
-  return{ticks:Math.round(num('#ticks',t[7],10,t[7])),stake:Math.round(num('#stake',0.35,1000,0.5)*100)/100,copies:Math.round(num('#copies',1,20,1))};
+  return{ticks:Math.round(num('#ticks',t[7],10,t[7])),stake:Math.round(num('#stake',0.35,1000,0.5)*100)/100,copies:Math.round(num('#copies',1,20,1)),vols:Math.round(num('#vols',1,5,1))};
 }
 function update(){
-  const p=params(),t=T(),total=(p.stake*p.copies).toFixed(2);
-  $('#sum').textContent=p.copies+' trade'+(p.copies>1?'s':'')+' x '+p.stake.toFixed(2)+' = '+total+' '+st.currency+' at risk per press';
+  const p=params(),t=T(),n=p.copies*p.vols,total=(p.stake*n).toFixed(2);
+  $('#sum').textContent=n+' trade'+(n>1?'s':'')+' ('+p.copies+(p.vols>1?' x '+p.vols+' markets':'')+') x '+p.stake.toFixed(2)+' = '+total+' '+st.currency+' at risk per press';
+  $('#volnote').textContent=p.vols>1?'Markets used: '+mktList(p.vols).map(m=>m[1]).join(', ')+'. Each market has its own result, so they do not all win or lose together.':'';
   const sfx=t[6]?' '+st.digit:'';
   const ok=!!st.authWs&&!st.open;
   const A=$('#buyA'),B=$('#buyB');
-  A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+p.copies+'</small>';
-  B.innerHTML=t[4]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+p.copies+'</small>';
+  A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+n+'</small>';
+  B.innerHTML=t[4]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+n+'</small>';
   A.disabled=B.disabled=!ok;
   A.classList.remove('sure');B.classList.remove('sure');st.sure=null;
 }
@@ -277,7 +283,7 @@ function place(side){
   const real=$('#acct').value==='real';
   const btn=side==='A'?$('#buyA'):$('#buyB');
   if(real&&st.sure!==side){
-    st.sure=side;btn.classList.add('sure');$('#msg').textContent='Real money. Tap the same button again within 4 seconds to confirm '+(p.stake*p.copies).toFixed(2)+' '+st.currency+'.';
+    st.sure=side;btn.classList.add('sure');$('#msg').textContent='Real money. Tap the same button again within 4 seconds to confirm '+(p.stake*p.copies*p.vols).toFixed(2)+' '+st.currency+'.';
     setTimeout(()=>{if(st.sure===side){st.sure=null;btn.classList.remove('sure');$('#msg').textContent=''}},4000);return;
   }
   st.sure=null;btn.classList.remove('sure');$('#msg').textContent='';
@@ -286,11 +292,13 @@ function place(side){
   const par={amount:p.stake,basis:'stake',contract_type:type,currency:st.currency,duration:p.ticks,duration_unit:'t',underlying_symbol:st.mkt};
   if(t[6])par.barrier=String(st.digit);
   st.open=true;
-  for(let i=0;i<p.copies;i++){
-    const rq=++state.rid,row={label,id:'',profit:null,err:''};
-    rows.push(row);state.calls[rq]=row;
-    w.send(JSON.stringify({buy:'1',price:p.stake,parameters:par,req_id:rq}));
-  }
+  mktList(p.vols).forEach(mk=>{
+    for(let i=0;i<p.copies;i++){
+      const rq=++state.rid,row={label:label+(p.vols>1?' - '+mk[1]:''),id:'',profit:null,err:''};
+      rows.push(row);state.calls[rq]=row;
+      w.send(JSON.stringify({buy:'1',price:p.stake,parameters:Object.assign({},par,{underlying_symbol:mk[0]}),req_id:rq}));
+    }
+  });
   drawRes();
 }
 $('#buyA').onclick=()=>place('A');
