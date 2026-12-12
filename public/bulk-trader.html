@@ -20,6 +20,7 @@ h1{margin:0;font-size:24px;line-height:1.15}h2{margin:0;font-size:15px}p{margin:
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{display:flex;flex-direction:column;gap:5px;font-weight:700;font-size:13px;min-width:0}
 input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raise)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:40px;min-width:48px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raise);font-weight:700}
 .chips button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
@@ -54,6 +55,9 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
 .res .line{display:flex;justify-content:space-between;gap:8px;background:var(--raise);border-radius:10px;padding:6px 10px;font-size:13px}
 .win{color:var(--win)}.loss{color:var(--loss)}
 .total{font-size:22px;font-weight:800}
+.buywrap{position:sticky;bottom:0;z-index:5;background:var(--surface);margin:0 -14px -14px;padding:10px 14px 12px;border-top:1px solid var(--line);border-radius:0 0 16px 16px;display:flex;flex-direction:column;gap:6px}
+.buywrap p{min-height:0}
+.buywrap p:empty{display:none}
 .risk{border:1px solid var(--accent);border-radius:12px;padding:10px 12px;font-size:12.5px}
 </style>
 </head>
@@ -61,7 +65,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
 <div class="app">
   <header>
     <h1>Bulk Trader</h1>
-    <p class="muted">Press once and several identical trades open together on the same market. The stake is per trade, so 3 trades of 1.00 put 3.00 at risk.</p>
+    <p class="muted small">One tap opens several identical trades. The stake is per trade.</p>
   </header>
 
   <section class="panel" id="conn" hidden>
@@ -69,36 +73,35 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
   </section>
 
   <section class="panel">
-    <h2>Market</h2>
-    <label>Market<select id="mkt"></select></label>
+    <div class="grid">
+      <label>Market<select id="mkt"></select></label>
+      <label>Markets at once<input id="vols" type="number" min="1" max="5" step="1" inputmode="numeric" value="1"></label>
+    </div>
+    <div class="chips" id="types"></div>
+    <div id="digitBox" hidden>
+      <div class="chips" id="digits"></div>
+    </div>
+    <div class="grid3">
+      <label>Ticks<input id="ticks" type="number" min="1" max="10" step="1" inputmode="numeric" value="1"></label>
+      <label>Stake each<input id="stake" type="number" min="0.35" step="0.01" inputmode="decimal" value="0.50"></label>
+      <label>Bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
+    </div>
+    <p class="small muted" id="volnote"></p>
+    <div class="sum" id="sum"></div>
+  </section>
+
+  <section class="panel" id="digitsP">
     <div class="tick"><label style="flex-direction:row;align-items:center;gap:8px">Ticks to analyse<select id="win" style="width:auto;min-height:38px"><option>50</option><option>100</option><option>150</option><option>200</option><option>500</option><option>1000</option></select></label><b id="quote">--</b></div>
     <div class="freq" id="freq"></div>
     <div class="legend"><span>&#x1F49A; Highest</span><span>&#x1F499; 2nd highest</span><span>&#x1F9E1; 2nd least</span><span>&#x2665;&#xFE0F; Least</span><span id="winTxt"></span></div>
     <div class="strip" id="strip"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Trade</h2>
-    <div class="chips" id="types"></div>
-    <div id="digitBox" hidden>
-      <p class="small muted" style="margin-bottom:6px" id="digitLabel">Digit</p>
-      <div class="chips" id="digits"></div>
+    <div class="buywrap">
+      <div class="buy">
+        <button class="a" id="buyA" disabled></button>
+        <button class="b" id="buyB" disabled></button>
+      </div>
+      <p class="small muted" id="msg"></p>
     </div>
-    <div class="grid">
-      <label>Ticks<input id="ticks" type="number" min="1" max="10" step="1" inputmode="numeric" value="1"></label>
-      <label>Stake per trade<input id="stake" type="number" min="0.35" step="0.01" inputmode="decimal" value="0.50"></label>
-    </div>
-    <div class="grid">
-      <label>Number of bulk trades<input id="copies" type="number" min="1" max="20" step="1" inputmode="numeric" value="3"></label>
-      <label>Number of markets<input id="vols" type="number" min="1" max="5" step="1" inputmode="numeric" value="1"></label>
-    </div>
-    <p class="small muted" id="volnote"></p>
-    <div class="sum" id="sum"></div>
-    <div class="buy">
-      <button class="a" id="buyA" disabled></button>
-      <button class="b" id="buyB" disabled></button>
-    </div>
-    <p class="small muted" id="msg"></p>
   </section>
 
   <section class="panel">
@@ -153,7 +156,6 @@ function drawTypes(){
   $('#types').innerHTML=TYPES.map(t=>`<button data-t="${t[0]}" aria-pressed="${t[0]===st.type}">${t[1]}</button>`).join('');
   $('#digits').innerHTML=[0,1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}" aria-pressed="${d===st.digit}">${d}</button>`).join('');
   const t=T();$('#digitBox').hidden=!t[6];
-  $('#digitLabel').textContent=st.type==='ou'?'Over / Under digit':'Matches / Differs digit';
   if(+$('#ticks').value<t[7])$('#ticks').value=t[7];
   $('#ticks').min=t[7];
   update();
