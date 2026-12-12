@@ -42,7 +42,13 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
 .freq .h2{border-color:#2F8CFF}.freq .h2 i{color:#2F8CFF}
 .freq .lo{border-color:#E5384F}.freq .lo i{color:#E5384F}
 .freq .l2{border-color:#F29A2E}.freq .l2 i{color:#F29A2E}
-.freq .cur b{text-decoration:underline}
+.freq div{position:relative;transition:transform .12s}
+.freq .cur{outline:3px solid var(--accent);outline-offset:1px;transform:scale(1.07);z-index:2;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 30%,transparent),0 4px 14px color-mix(in srgb,var(--accent) 55%,transparent);animation:curpulse 1s ease-in-out infinite}
+.freq .cur::before{content:"\25BC";position:absolute;top:-17px;left:50%;transform:translateX(-50%);color:var(--accent);font-size:15px;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.freq .cur b{color:var(--accent);font-size:20px}
+@keyframes curpulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 12%,transparent),0 4px 14px color-mix(in srgb,var(--accent) 55%,transparent)}}
+.freq{padding-top:14px}
+@media (prefers-reduced-motion:reduce){.freq .cur{animation:none}}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted)}
 .sum{background:var(--raise);border-radius:12px;padding:10px 12px;font-weight:700}
 .buy{display:grid;grid-template-columns:1fr 1fr;gap:10px}
