@@ -182,12 +182,13 @@ export const buildSignalBotXml = (o: TSignalBotOptions) => {
         ['Total Profit', 0],
         ['Runs', 0],
     ];
-    // Only two prediction settings are shown to the user: "Prediction" and "Prediction after loss".
-    // "Next Prediction" is the working copy the trade reads (main after a win, "after loss" after a loss).
-    const init_xml = chain([
-        ...init.map(([name, x]) => (next: string) => set(name, num(x), next)),
-        ...(has_prediction ? [(next: string) => set('Next Prediction', get('Prediction'), next)] : []),
-    ]);
+    // Only two prediction variables exist: "Prediction" and "Prediction after loss". The trade reads
+    // "Prediction after loss" while Loss Counter is above 0 and "Prediction" otherwise (a ternary block).
+    const init_xml = chain(init.map(([name, x]) => (next: string) => set(name, num(x), next)));
+    const prediction_value = () =>
+        live && o.tradetype === 'matchesdiffers'
+            ? get('Prediction')
+            : `<block type="logic_ternary" id="${id()}">${value('IF', cmp('GT', get('Loss Counter'), num(0)))}${value('THEN', get('Prediction after loss'))}${value('ELSE', get('Prediction'))}</block>`;
 
     // ---- Trade options ----
     const trade_options = `<block type="trade_definition_tradeoptions" id="${id()}">
@@ -196,14 +197,14 @@ ${field('DURATIONTYPE_LIST', is_inout ? 'm' : 't')}${field('CURRENCY_LIST', 'USD
 <value name="DURATION"><shadow type="math_number" id="${id()}">${field('NUM', uses_duration ? duration : 1)}</shadow>${uses_duration ? get(dur_name) : ''}</value>
 <value name="AMOUNT"><shadow type="math_number" id="${id()}">${field('NUM', 1)}</shadow>${get('Stake')}</value>
 ${is_touch || is_hl ? `<value name="BARRIEROFFSET"><shadow type="math_number" id="${id()}">${field('NUM', offset)}</shadow>${get('Barrier Offset')}</value>` : ''}${is_inout ? `<value name="BARRIEROFFSET"><shadow type="math_number" id="${id()}">${field('NUM', offset)}</shadow>${get('Barrier Offset')}</value><value name="SECONDBARRIEROFFSET"><shadow type="math_number" id="${id()}">${field('NUM', offset)}</shadow>${get('Barrier Offset')}</value>` : ''}
-${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive" id="${id()}">${field('NUM', 0)}</shadow>${o.random_prediction ? `<block type="math_random_int" id="${id()}"><value name="FROM"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[0])}</shadow></value><value name="TO"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[1])}</shadow></value></block>` : get('Next Prediction')}</value>` : ''}
+${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive" id="${id()}">${field('NUM', 0)}</shadow>${o.random_prediction ? `<block type="math_random_int" id="${id()}"><value name="FROM"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[0])}</shadow></value><value name="TO"><shadow type="math_number" id="${id()}">${field('NUM', o.random_prediction[1])}</shadow></value></block>` : prediction_value()}</value>` : ''}
 </block>`;
 
     // ---- Before purchase: wait for the trigger digit(s), then buy ----
     const live_digit = () => `<block type="signal_digit" id="${id()}"></block>`;
     const live_search = () => `<block type="signal_search" id="${id()}"></block>`;
     const purchase_plain = () => `<block type="purchase" id="${id()}">${field('PURCHASE_LIST', o.contract)}</block>`;
-    const purchase_block = () => (live && o.tradetype === 'matchesdiffers' ? set('Next Prediction', live_digit(), purchase_plain()) : purchase_plain());
+    const purchase_block = () => (live && o.tradetype === 'matchesdiffers' ? set('Prediction', live_digit(), purchase_plain()) : purchase_plain());
     const digit_checks = live ? [cmp('EQ', `<block type="last_digit" id="${id()}"></block>`, o.live_search ? live_search() : live_digit())] : search_names.map(name => cmp('EQ', `<block type="last_digit" id="${id()}"></block>`, get(name)));
     const trigger_condition = digit_checks.length ? digit_checks.reduce((a, b) => logic('OR', a, b)) : '';
     // Journal line each time a search number shows up: "Search number 6 found - buying Match 4".
@@ -263,12 +264,10 @@ ${has_prediction ? `<value name="PREDICTION"><shadow type="math_number_positive"
     const on_win = chain([
         next => set('Loss Counter', num(0), next),
         next => set('Stake', get('Initial Stake'), next),
-        ...(has_prediction ? [(next: string) => set('Next Prediction', get('Prediction'), next)] : []),
     ]);
     const on_loss = chain([
         next => change('Loss Counter', num(1), next),
         next => set('Stake', next_stake, next),
-        ...(has_prediction ? [(next: string) => set('Next Prediction', get('Prediction after loss'), next)] : []),
     ]);
     const keep_going = [
         cmp('LT', get('Total Profit'), get('Take Profit')),
