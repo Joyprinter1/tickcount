@@ -34,9 +34,15 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
 .strip span{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
 .strip .e{background:var(--win)}.strip .o{background:var(--loss)}.strip .n{background:var(--muted)}
 .freq{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.freq div{background:var(--raise);border-radius:10px;padding:6px 0;text-align:center;font-size:11px;color:var(--muted)}
-.freq b{display:block;font-size:16px;color:var(--fg)}
-.freq .cur{outline:2px solid var(--accent)}
+.freq div{background:var(--raise);border:2px solid var(--line);border-radius:12px;padding:6px 0 5px;text-align:center;font-size:12px;color:var(--muted);min-width:0}
+.freq b{display:block;font-size:17px;color:var(--fg)}
+.freq i{display:block;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.2px;min-height:12px;margin-top:2px}
+.freq .hi{border-color:#1DB96F}.freq .hi i{color:#1DB96F}
+.freq .h2{border-color:#2F8CFF}.freq .h2 i{color:#2F8CFF}
+.freq .lo{border-color:#E5384F}.freq .lo i{color:#E5384F}
+.freq .l2{border-color:#F29A2E}.freq .l2 i{color:#F29A2E}
+.freq .cur b{text-decoration:underline}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted)}
 .sum{background:var(--raise);border-radius:12px;padding:10px 12px;font-weight:700}
 .buy{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .buy button{min-height:54px;border-radius:12px;font-weight:800;font-size:16px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
@@ -59,22 +65,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
   </header>
 
   <section class="panel" id="conn">
-    <h2>Your Deriv connection</h2>
-    <div class="grid">
-      <label>API token<input id="token" type="password" autocomplete="off" placeholder="Paste once, it is remembered"></label>
-      <label>App ID<input id="appId" inputmode="numeric" autocomplete="off" placeholder="App ID"></label>
-    </div>
-    <div class="grid">
-      <label>Account
-        <select id="acct"><option value="demo">Demo (practice)</option><option value="real">Real money</option></select>
-      </label>
-      <label>Balance<input id="bal" readonly value="Not connected"></label>
-    </div>
-    <div class="row">
-      <span class="status warn" id="cstat">Not connected</span>
-      <span style="display:flex;gap:8px"><button class="btn" id="connect">Connect</button><button class="btn ghost" id="forget">Forget</button></span>
-    </div>
-    <p class="muted small">Your token stays in this browser only. It is never sent to Joytrader. Use a token with the Trade permission.</p>
+    <div class="row"><div><h2>Account</h2><p class="small muted" id="acctTxt">Checking your Joytrader login...</p></div><b id="bal" class="total" style="font-size:18px"></b></div>
   </section>
 
   <section class="panel">
@@ -82,6 +73,7 @@ input,select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;bord
     <label>Market<select id="mkt"></select></label>
     <div class="tick"><span class="muted small">Current tick</span><b id="quote">--</b></div>
     <div class="freq" id="freq"></div>
+    <div class="legend"><span>&#x1F49A; Highest</span><span>&#x1F499; 2nd highest</span><span>&#x1F9E1; 2nd least</span><span>&#x2665;&#xFE0F; Least</span><span id="winTxt"></span></div>
     <div class="strip" id="strip"></div>
   </section>
 
@@ -148,16 +140,13 @@ const TYPES=[
   ['rf','Rise / Fall','Rise','CALL','Fall','PUT',false,5]
 ];
 const st={type:store.get('bt.type','eo'),digit:+store.get('bt.digit','2'),mkt:store.get('bt.mkt','R_100'),
-  auth:null,authWs:null,currency:'USD',open:false,pending:null,sure:null,digits:[],pip:2,pubWs:null,cur:null};
+  acct:{connected:false,is_virtual:true,loginid:'',currency:'USD',balance:''},currency:'USD',open:false,quotes:[],pending:null,sure:null,digits:[],pip:2,pubWs:null,cur:null};
 const state={rid:100,calls:{},cons:{}};
 
 /* ---------- inputs ---------- */
-$('#token').value=store.get('da.token','')||store.get('tickdesk.mytoken','');
-$('#appId').value=store.get('deriv_app_id','')||store.get('tickdesk.myappid','');
 $('#mkt').innerHTML=MARKETS.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('');
 $('#mkt').value=MARKETS.some(m=>m[0]===st.mkt)?st.mkt:'R_100';st.mkt=$('#mkt').value;
 $('#rcMult').value=store.get('bt.rcMult','2');$('#rcSteps').value=store.get('bt.rcSteps','5');$('#vols').value=store.get('bt.vols','1');$('#ticks').value=store.get('bt.ticks','1');$('#stake').value=store.get('bt.stake','0.50');$('#copies').value=store.get('bt.copies','3');
-$('#acct').value=store.get('bt.acct','demo');
 const T=()=>TYPES.find(t=>t[0]===st.type)||TYPES[0];
 function drawTypes(){
   $('#types').innerHTML=TYPES.map(t=>`<button data-t="${t[0]}" aria-pressed="${t[0]===st.type}">${t[1]}</button>`).join('');
@@ -183,9 +172,7 @@ function risk(){
   $('#rcRows').innerHTML=out;
   $('#rcSum').textContent='If you lose '+k+' in a row you lose '+cum.toFixed(2)+' '+st.currency+'. The next trade would need '+(Math.round(stake*n*100)/100).toFixed(2)+'.';
 }
-$('#acct').onchange=()=>{store.set('bt.acct',$('#acct').value)};
-$('#mkt').onchange=()=>{st.mkt=$('#mkt').value;store.set('bt.mkt',st.mkt);st.digits=[];st.cur=null;$('#quote').textContent='--';drawDigits();pub()};
-$('#appId').addEventListener('input',()=>{const v=$('#appId').value.trim();v?store.set('deriv_app_id',v):store.del('deriv_app_id')});
+$('#mkt').onchange=()=>{st.mkt=$('#mkt').value;store.set('bt.mkt',st.mkt);st.digits=[];st.quotes=[];st.cur=null;$('#quote').textContent='--';drawDigits();pub()};
 
 function mktList(n){const i=MARKETS.findIndex(m=>m[0]===st.mkt);const out=[];for(let k=0;k<n;k++)out.push(MARKETS[(i+k)%MARKETS.length]);return out}
 const num=(id,a,b,d)=>{let v=parseFloat($(id).value);if(!isFinite(v))v=d;return Math.max(a,Math.min(b,v))};
@@ -194,25 +181,38 @@ function params(){
   return{ticks:Math.round(num('#ticks',t[7],10,t[7])),stake:Math.round(num('#stake',0.35,1000,0.5)*100)/100,copies:Math.round(num('#copies',1,20,1)),vols:Math.round(num('#vols',1,5,1))};
 }
 function update(){
-  const p=params(),t=T(),n=p.copies*p.vols,total=(p.stake*n).toFixed(2);
-  $('#sum').textContent=n+' trade'+(n>1?'s':'')+' ('+p.copies+(p.vols>1?' x '+p.vols+' markets':'')+') x '+p.stake.toFixed(2)+' = '+total+' '+st.currency+' at risk per press';
+  const p=params(),t=T(),n=p.copies*p.vols,risk_total=(p.stake*n).toFixed(2);
+  $('#sum').textContent=n+' trade'+(n>1?'s':'')+' ('+p.copies+(p.vols>1?' x '+p.vols+' markets':'')+') x '+p.stake.toFixed(2)+' = '+risk_total+' '+st.currency+' at risk per press';
   $('#volnote').textContent=p.vols>1?'Markets used: '+mktList(p.vols).map(m=>m[1]).join(', ')+'. Each market has its own result, so they do not all win or lose together.':'';
   const sfx=t[6]?' '+st.digit:'';
-  const ok=!!st.authWs&&!st.open;
+  const ds=digitStats(),cnt=ds.cnt,total=ds.total,P=(x,y)=>y?(x*100/y).toFixed(1)+'%':'';
+  let pa='',pb='';
+  if(st.type==='eo'){const e=cnt.reduce((q,c,i)=>q+(i%2?0:c),0);pa=P(e,total);pb=P(total-e,total)}
+  else if(st.type==='ou'){const o=cnt.reduce((q,c,i)=>q+(i>st.digit?c:0),0),u=cnt.reduce((q,c,i)=>q+(i<st.digit?c:0),0);pa=P(o,total);pb=P(u,total)}
+  else if(st.type==='md'){pa=P(cnt[st.digit],total);pb=P(total-cnt[st.digit],total)}
+  else{let u=0,d=0;for(let i=Math.max(1,st.quotes.length-100);i<st.quotes.length;i++){if(st.quotes[i]>st.quotes[i-1])u++;else if(st.quotes[i]<st.quotes[i-1])d++}pa=P(u,u+d);pb=P(d,u+d)}
+  const ok=st.acct.connected&&!st.open;
   const A=$('#buyA'),B=$('#buyB');
-  A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+n+'</small>';
-  B.innerHTML=t[4]+(st.type==='ou'||st.type==='md'?sfx:'')+'<small>x'+n+'</small>';
+  A.innerHTML=t[2]+(st.type==='ou'||st.type==='md'?sfx:'')+' <span style="opacity:.9">'+pa+'</span><small>x'+n+' trades</small>';
+  B.innerHTML=t[4]+(st.type==='ou'||st.type==='md'?sfx:'')+' <span style="opacity:.9">'+pb+'</span><small>x'+n+' trades</small>';
   A.disabled=B.disabled=!ok;
   A.classList.remove('sure');B.classList.remove('sure');st.sure=null;
   if(typeof risk==='function')risk();
 }
 
 /* ---------- live ticks (public feed, no token needed) ---------- */
+function digitStats(){
+  const w=st.digits.slice(-100),cnt=Array(10).fill(0);w.forEach(d=>cnt[d]++);
+  return{w,cnt,total:w.length||1};
+}
 function drawDigits(){
-  const cnt=Array(10).fill(0),w=st.digits.slice(-100);w.forEach(d=>cnt[d]++);
-  const last=w.length?w[w.length-1]:-1;
-  $('#freq').innerHTML=cnt.map((c,i)=>`<div class="${i===last?'cur':''}"><b>${i}</b>${w.length?(c*100/w.length).toFixed(1)+'%':'--'}</div>`).join('');
+  const {w,cnt}=digitStats(),last=w.length?w[w.length-1]:-1;
+  const rk=[...Array(10).keys()].sort((a,b)=>cnt[b]-cnt[a]||a-b);
+  const tag={};tag[rk[0]]=['hi','\u{1F49A} Highest'];tag[rk[1]]=['h2','\u{1F499} 2nd'];tag[rk[8]]=['l2','\u{1F9E1} 2nd least'];tag[rk[9]]=['lo','\u2665\uFE0F Least'];
+  $('#freq').innerHTML=cnt.map((c,i)=>{const t=w.length?tag[i]:null;return `<div class="${t?t[0]:''} ${i===last?'cur':''}"><b>${i}</b>${w.length?(c*100/w.length).toFixed(1)+'%':'--'}<i>${t?t[1]:''}</i></div>`}).join('');
+  $('#winTxt').textContent=w.length?'Last '+w.length+' ticks':'';
   $('#strip').innerHTML=st.digits.slice(-15).map(d=>`<span class="${d%2?'o':'e'}">${d%2?'O':'E'}</span>`).join('');
+  update();
 }
 let pubTimer=null;
 function pub(){
@@ -225,53 +225,25 @@ function pub(){
   w.onmessage=e=>{
     let m;try{m=JSON.parse(e.data)}catch(x){return}
     if(m.msg_type==='history'&&m.history&&m.echo_req&&m.echo_req.ticks_history===st.mkt){
-      st.pip=m.pip_size||2;st.digits=m.history.prices.map(q=>+Number(q).toFixed(st.pip).slice(-1));
+      st.pip=m.pip_size||2;st.digits=m.history.prices.map(q=>+Number(q).toFixed(st.pip).slice(-1));st.quotes=m.history.prices.map(Number);
       const l=m.history.prices[m.history.prices.length-1];if(l!==undefined){st.cur=l;$('#quote').textContent=Number(l).toFixed(st.pip)}
       drawDigits();
     }else if(m.msg_type==='tick'&&m.tick&&m.tick.symbol===st.mkt){
       st.pip=m.tick.pip_size||st.pip;st.cur=m.tick.quote;$('#quote').textContent=Number(m.tick.quote).toFixed(st.pip);
-      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));if(st.digits.length>200)st.digits.shift();drawDigits();
+      st.digits.push(+Number(m.tick.quote).toFixed(st.pip).slice(-1));if(st.digits.length>200)st.digits.shift();st.quotes.push(Number(m.tick.quote));if(st.quotes.length>200)st.quotes.shift();drawDigits();
     }
   };
   w.onclose=()=>{if(st.pubWs===w){st.pubWs=null;pubTimer=setTimeout(pub,3000)}};
 }
 
-/* ---------- authenticated connection ---------- */
-function setStatus(t,c){$('#cstat').textContent=t;$('#cstat').className='status '+c}
-async function connect(){
-  const token=$('#token').value.trim(),appId=$('#appId').value.trim();
-  if(!token||!appId){setStatus('Paste your token and App ID first','bad');return}
-  store.set('da.token',token);store.set('deriv_app_id',appId);
-  if(st.authWs){const w=st.authWs;st.authWs=null;try{w.close()}catch(e){}}
-  setStatus('Connecting...','warn');
-  try{
-    const H={'Authorization':'Bearer '+token,'Deriv-App-ID':appId};
-    const r=await fetch('https://api.derivws.com/trading/v1/options/accounts',{headers:H});
-    let d=null;try{d=await r.json()}catch(e){}
-    if(!r.ok)throw new Error((d&&d.errors&&d.errors[0]&&d.errors[0].message)||(d&&d.error&&d.error.message)||('HTTP '+r.status));
-    const list=Array.isArray(d&&d.data)?d.data:(Array.isArray(d&&d.data&&d.data.accounts)?d.data.accounts:[]);
-    const want=$('#acct').value;
-    const isDemo=a=>String(a.account_type||a.type||'').toLowerCase().includes('demo')||String(a.is_demo??a.demo)==='true';
-    const pick=list.find(a=>want==='demo'?isDemo(a):!isDemo(a));
-    if(!pick)throw new Error('No '+(want==='demo'?'demo':'real')+' account found on this token');
-    const id=String(pick.account_id||pick.id||'');
-    st.currency=pick.currency||'USD';
-    const o=await fetch('https://api.derivws.com/trading/v1/options/accounts/'+encodeURIComponent(id)+'/otp',{method:'POST',headers:H});
-    let od=null;try{od=await o.json()}catch(e){}
-    if(!o.ok)throw new Error((od&&od.errors&&od.errors[0]&&od.errors[0].message)||('HTTP '+o.status));
-    const url=od&&od.data&&od.data.url;if(!url)throw new Error('Deriv did not return a connection');
-    const w=new WebSocket(url);st.authWs=w;
-    w.onopen=()=>{setStatus('Connected to '+id+' ('+(want==='demo'?'Demo':'REAL')+')','ok');w.send(JSON.stringify({balance:1,subscribe:1,req_id:++state.rid}));update()};
-    w.onmessage=onMsg;
-    w.onerror=()=>setStatus('Connection error','bad');
-    w.onclose=()=>{if(st.authWs===w){st.authWs=null;setStatus('Disconnected. Press Connect again','warn');$('#bal').value='Not connected';update()}};
-  }catch(e){st.authWs=null;setStatus('Failed: '+(e&&e.message||'unknown'),'bad');update()}
+/* ---------- the site's own login (no token needed) ---------- */
+function toParent(m){try{window.parent.postMessage(Object.assign({source:'td-bulk-page'},m),location.origin)}catch(e){}}
+function showAcct(){
+  const a=st.acct;st.currency=a.currency||'USD';
+  $('#acctTxt').textContent=a.connected?(a.loginid+' ('+(a.is_virtual?'Demo, practice money':'REAL money')+')'):'Not logged in. Log in to Joytrader (top right) to trade.';
+  $('#bal').textContent=a.connected&&a.balance!==''?Number(a.balance).toFixed(2)+' '+(a.currency||''):'';
+  update();
 }
-$('#connect').onclick=connect;
-$('#forget').onclick=()=>{
-  if(st.authWs){const w=st.authWs;st.authWs=null;try{w.close()}catch(e){}}
-  ['da.token','deriv_app_id'].forEach(store.del);$('#token').value='';$('#appId').value='';$('#bal').value='Not connected';setStatus('Token and App ID removed from this browser','warn');update();
-};
 
 /* ---------- placing the bulk ---------- */
 const rows=[];
@@ -289,27 +261,20 @@ function drawRes(){
   st.open=rows.some(r=>!r.err&&r.profit===null);
   update();
 }
-function onMsg(e){
-  let m;try{m=JSON.parse(e.data)}catch(x){return}
-  if(m.msg_type==='balance'&&m.balance){$('#bal').value=Number(m.balance.balance).toFixed(2)+' '+(m.balance.currency||'')}
-  const rid=m.echo_req&&m.echo_req.req_id,row=state.calls[rid];
-  if(m.msg_type==='buy'||(row&&m.error&&!m.msg_type)){
-    if(!row)return;
-    if(m.error){row.err=m.error.message||'error';row.profit=null}
-    else if(m.buy){row.id=String(m.buy.contract_id);state.cons[row.id]=row;
-      st.authWs&&st.authWs.send(JSON.stringify({proposal_open_contract:1,contract_id:m.buy.contract_id,subscribe:1,req_id:++state.rid}))}
-    drawRes();return;
-  }
-  if(m.error&&row){row.err=m.error.message||'error';drawRes();return}
-  if(m.msg_type==='proposal_open_contract'&&m.proposal_open_contract){
-    const c=m.proposal_open_contract,r=state.cons[String(c.contract_id)];
-    if(r&&(c.is_sold===1||c.status==='won'||c.status==='lost')&&r.profit===null){r.profit=Number(c.profit);drawRes()}
-  }
-}
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==window.parent)return;
+  const m=e.data;if(!m||m.source!=='td-bulk')return;
+  if(m.type==='account'){st.acct=Object.assign({connected:false,is_virtual:true,loginid:'',currency:'USD',balance:''},m.account||{});showAcct();return}
+  const row=state.calls[m.rid];
+  if(m.type==='bought'&&row){row.id=String(m.contract_id);state.cons[row.id]=row;drawRes();return}
+  if(m.type==='buy-error'&&row){row.err=m.message||'error';drawRes();return}
+  if(m.type==='poc'&&m.contract){const r=state.cons[String(m.contract.contract_id)];
+    if(r&&(m.contract.is_sold===1||m.contract.status==='won'||m.contract.status==='lost')&&r.profit===null){r.profit=Number(m.contract.profit);drawRes()}}
+});
 function place(side){
-  const t=T(),p=params(),w=st.authWs;
-  if(!w||st.open)return;
-  const real=$('#acct').value==='real';
+  const t=T(),p=params();
+  if(!st.acct.connected||st.open)return;
+  const real=!st.acct.is_virtual;
   const btn=side==='A'?$('#buyA'):$('#buyB');
   if(real&&st.sure!==side){
     st.sure=side;btn.classList.add('sure');$('#msg').textContent='Real money. Tap the same button again within 4 seconds to confirm '+(p.stake*p.copies*p.vols).toFixed(2)+' '+st.currency+'.';
@@ -318,23 +283,24 @@ function place(side){
   st.sure=null;btn.classList.remove('sure');$('#msg').textContent='';
   const type=side==='A'?t[3]:t[5],label=(side==='A'?t[2]:t[4])+(st.type==='ou'||st.type==='md'?' '+st.digit:'');
   rows.length=0;state.calls={};state.cons={};
-  const par={amount:p.stake,basis:'stake',contract_type:type,currency:st.currency,duration:p.ticks,duration_unit:'t',underlying_symbol:st.mkt};
+  const par={amount:p.stake,basis:'stake',contract_type:type,duration:p.ticks,duration_unit:'t',underlying_symbol:st.mkt};
   if(t[6])par.barrier=String(st.digit);
   st.open=true;
+  const reqs=[];
   mktList(p.vols).forEach(mk=>{
     for(let i=0;i<p.copies;i++){
       const rq=++state.rid,row={label:label+(p.vols>1?' - '+mk[1]:''),id:'',profit:null,err:''};
       rows.push(row);state.calls[rq]=row;
-      w.send(JSON.stringify({buy:'1',price:p.stake,parameters:Object.assign({},par,{underlying_symbol:mk[0]}),req_id:rq}));
+      reqs.push({rid:rq,price:p.stake,parameters:Object.assign({},par,{underlying_symbol:mk[0]})});
     }
   });
+  toParent({type:'buy',requests:reqs});
   drawRes();
 }
 $('#buyA').onclick=()=>place('A');
 $('#buyB').onclick=()=>place('B');
 
-drawTypes();drawDigits();pub();
-if($('#token').value&&$('#appId').value){/* auto connect only when both are saved */connect()}
+drawTypes();drawDigits();pub();showAcct();toParent({type:'ready'});
 })();
 </script>
 </body>
