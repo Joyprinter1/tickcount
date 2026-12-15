@@ -4,8 +4,11 @@ import { generateOAuthURL } from '@/components/shared';
 /** True when this browser already holds a Deriv login (the same keys the app saves on login and clears on logout). */
 export const hasStoredLogin = (): boolean => {
     try {
+        const keys = ['active_loginid', 'authToken', 'auth_info', 'clientAccounts'];
+        if (keys.some(k => !!localStorage.getItem(k))) return true;
+        if (sessionStorage.getItem('deriv_accounts') || sessionStorage.getItem('auth_info')) return true;
         const list = JSON.parse(localStorage.getItem('accountsList') ?? '{}');
-        return !!localStorage.getItem('active_loginid') && Object.keys(list || {}).length > 0;
+        return Object.keys(list || {}).length > 0;
     } catch (e) {
         return false;
     }
