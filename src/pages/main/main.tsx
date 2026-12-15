@@ -53,7 +53,6 @@ const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
     const { client, dashboard, load_modal, run_panel, quick_strategy, summary_card, blockly_store, save_modal } = useStore();
-    // Only the Dashboard is open to visitors who are not logged in; every other page asks them to log in first.
     const is_logged_in = !!client?.is_logged_in || hasStoredLogin();
     const [show_login_gate, setShowLoginGate] = React.useState(false);
     const { is_loading } = blockly_store;
@@ -82,7 +81,9 @@ const AppWrapper = observer(() => {
         [key: string]: string;
     };
     const { clear } = summary_card;
-    const { DASHBOARD, BOT_BUILDER, ANALYSIS, SIGNALS, DERIVSCOPE, FREE_BOTS, COPY_TRADING, HEDGING, ANALYZER, SCANNER, SCANNER_AI, BULK } = DBOT_TABS;
+    const { DASHBOARD, BOT_BUILDER, ANALYSIS, SIGNALS, DERIVSCOPE, FREE_BOTS, COPY_TRADING, HEDGING, ANALYZER, SCANNER, SCANNER_AI, BULK, CHART } = DBOT_TABS;
+    // Pages open to visitors who are not logged in. Every other page asks them to log in first.
+    const open_tabs = [DASHBOARD, BOT_BUILDER, COPY_TRADING, CHART];
     const init_render = React.useRef(true);
     const hash = ['dashboard', 'bot_builder', 'free_bots', 'analysis', 'signals', 'derivscope', 'hedging', 'bulk', 'copy_trading', 'chart'];
     const { isDesktop } = useDevice();
@@ -409,7 +410,7 @@ const AppWrapper = observer(() => {
     }, []);
 
     React.useEffect(() => {
-        if (!is_logged_in && active_tab !== DASHBOARD) {
+        if (!is_logged_in && !open_tabs.includes(active_tab)) {
             setActiveTab(DASHBOARD);
             setShowLoginGate(true);
         }
@@ -417,7 +418,7 @@ const AppWrapper = observer(() => {
 
     const handleTabChange = React.useCallback(
         (tab_index: number) => {
-            if (!is_logged_in && tab_index !== DASHBOARD) {
+            if (!is_logged_in && !open_tabs.includes(tab_index)) {
                 setActiveTab(DASHBOARD);
                 setShowLoginGate(true);
                 return;
