@@ -217,6 +217,11 @@ p{margin:0}
       <div class="big"><div><b id="f-pa">–</b><small id="f-pal">Even</small></div><div><b id="f-pb">–</b><small id="f-pbl">Odd</small></div></div>
       <p class="h3" style="margin-top:14px">Last 24 digits</p>
       <div class="strip" id="f-24" style="justify-content:center"></div>
+      <div class="rfbar"><div class="lb"><span class="w" id="d-la">–</span><b id="d-pa">–</b></div><div class="tr"><i class="up" id="d-ba"></i></div></div>
+      <div class="rfbar"><div class="lb"><span class="l" id="d-lb">–</span><b id="d-pb">–</b></div><div class="tr"><i class="dn" id="d-bb"></i></div></div>
+      <div class="rfbar"><div class="lb"><span>Strength</span><b id="d-s">–</b></div><div class="tr"><i class="st" id="d-bs"></i></div></div>
+      <div class="rfgo"><div class="rflab" id="d-lab">–</div><button type="button" class="rfbtn" id="d-go" disabled>Waiting for ticks…</button></div>
+      <p class="sub" style="text-align:center">Strength shows how far the leading side is above its normal share (50/50 for Even/Odd). It describes recent digits, it does not predict the next one. Test on Demo first.</p>
     </div>
     </section>
     <div class="card rf">
@@ -515,6 +520,12 @@ document.addEventListener('click',ev=>{
   const s=stats(m.key,st.n),r=rfRead(s);if(!r.ok)return;
   try{window.parent.postMessage({type:'tickdesk:signal',signal:{symbol:m.sym,name:m.name,contract:r.dir,kind:'risefall',barrier:null,trigger:[],runs:30,ticks:5,stake:0.55,mult:2,tp:100,sl:20,rate:Math.round(r.dir==='CALL'?s.rise:s.fall),base:50,at:Date.now()}},window.location.origin);}catch(e){}
 });
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('#d-go');if(!b||b.disabled)return;
+  const m=MARKETS.find(x=>x.key===b.dataset.m);if(!m)return;
+  const bar=b.dataset.bar===''?null:+b.dataset.bar;
+  try{window.parent.postMessage({type:'tickdesk:signal',signal:{symbol:m.sym,name:m.name,contract:b.dataset.c,kind:b.dataset.c==='DIGITEVEN'||b.dataset.c==='DIGITODD'?'evenodd':'overunder',barrier:bar,trigger:[],runs:30,ticks:1,stake:0.55,mult:2,tp:100,sl:20,rate:+b.dataset.rate,base:+b.dataset.base,at:Date.now()}},window.location.origin);}catch(e){}
+});
 function renderFocus(){
   const m=MARKETS.find(x=>x.key===st.focus),d=mk[m.key];
   $('#f-name').textContent=m.name;
@@ -532,6 +543,16 @@ function renderFocus(){
   else{pa=overPct(s.dg,b);pb=100-pa;la='Over '+b;lb='Under '+(b+1);ca=x=>x>b;}
   $('#f-pa').textContent=pa.toFixed(1)+'%';$('#f-pb').textContent=pb.toFixed(1)+'%';
   $('#f-pal').textContent=la;$('#f-pbl').textContent=lb;
+  // strength = how far the leading side sits above its normal share, doubled so it reads like the Rise/Fall scale
+  const baseA=eo?50:(9-b)*10,baseB=100-baseA,eA=pa-baseA,eB=pb-baseB,lead=eA>=eB?'A':'B',gapD=Math.max(eA,eB)*2;
+  const labD=gapD>=25?'Strong':gapD>=10?'Moderate':'Weak',okD=gapD>=10;
+  $('#d-la').textContent=la;$('#d-lb').textContent=lb;$('#d-pa').textContent=pa.toFixed(1)+'%';$('#d-pb').textContent=pb.toFixed(1)+'%';
+  $('#d-ba').style.width=pa+'%';$('#d-bb').style.width=pb+'%';$('#d-s').textContent=Math.max(0,gapD).toFixed(1)+'%';$('#d-bs').style.width=Math.min(100,Math.max(0,gapD)*2)+'%';
+  const dl=$('#d-lab');dl.textContent=labD;dl.dataset.k=labD;
+  const dgb=$('#d-go');dgb.disabled=!okD;dgb.textContent=okD?'TRADE '+(lead==='A'?la:lb).toUpperCase():'Weak, wait';
+  dgb.dataset.m=m.key;dgb.dataset.c=lead==='A'?(eo?'DIGITEVEN':'DIGITOVER'):(eo?'DIGITODD':'DIGITUNDER');
+  dgb.dataset.bar=eo?'':String(lead==='A'?b:b+1);dgb.dataset.rate=String(Math.round(lead==='A'?pa:pb));dgb.dataset.base=String(lead==='A'?baseA:baseB);
+  dgb.dataset.n=lead==='A'?la:lb;
   const chipHtml=(x,i,a)=>'<span class="chip '+(ca(x)?'a':'b')+(i===a.length-1?' last':'')+'">'+x+'</span>';
   $('#f-24').innerHTML=s.dg.slice(-24).map(chipHtml).join('');
   renderRF(m,s);
