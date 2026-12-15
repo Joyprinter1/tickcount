@@ -28,6 +28,12 @@
     ];
     var BOT = { stake: 0.55, mult: 2, tp: 100, sl: 20, runs: 30 };
 
+    function loggedIn() {
+        try {
+            var l = JSON.parse(localStorage.getItem('accountsList') || '{}');
+            return !!localStorage.getItem('active_loginid') && Object.keys(l || {}).length > 0;
+        } catch (e) { return false; }
+    }
     function get(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
     function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
 
@@ -180,6 +186,12 @@
     });
 
     function tick() {
+        // the signals are for logged-in users only: stay hidden and quiet until the user logs in
+        if (!loggedIn()) {
+            if (root.style.display !== 'none') { root.style.display = 'none'; open = false; }
+            return;
+        }
+        if (root.style.display === 'none') { root.style.display = ''; dirty = true; }
         if (!dirty) return; dirty = false;
         analyse();
         // pop the card up when a market newly reaches the signal line

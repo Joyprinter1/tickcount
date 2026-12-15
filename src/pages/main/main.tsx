@@ -1,5 +1,6 @@
 // @ts-nocheck — vendored bot code with known upstream type gaps; see AGENTS.md
 import BulkTrader from '../bulk-trader/bulk-trader';
+import LoginGate, { hasStoredLogin } from '@/components/login-gate/login-gate';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import classNames from 'classnames';
 import { observer } from 'mobx-react-lite';
@@ -51,7 +52,9 @@ const ChartWrapper = lazy(() => import('../chart/chart-wrapper'));
 
 const AppWrapper = observer(() => {
     const { connectionStatus } = useApiBase();
-    const { dashboard, load_modal, run_panel, quick_strategy, summary_card, blockly_store, save_modal } = useStore();
+    const { client, dashboard, load_modal, run_panel, quick_strategy, summary_card, blockly_store, save_modal } = useStore();
+    const is_logged_in = !!client?.is_logged_in || hasStoredLogin();
+    const [show_login_gate, setShowLoginGate] = React.useState(false);
     const { is_loading } = blockly_store;
     const {
         active_tab,
@@ -78,7 +81,9 @@ const AppWrapper = observer(() => {
         [key: string]: string;
     };
     const { clear } = summary_card;
-    const { DASHBOARD, BOT_BUILDER, ANALYSIS, SIGNALS, DERIVSCOPE, FREE_BOTS, COPY_TRADING, HEDGING, ANALYZER, SCANNER, SCANNER_AI, BULK } = DBOT_TABS;
+    const { DASHBOARD, BOT_BUILDER, ANALYSIS, SIGNALS, DERIVSCOPE, FREE_BOTS, COPY_TRADING, HEDGING, ANALYZER, SCANNER, SCANNER_AI, BULK, CHART } = DBOT_TABS;
+    // Pages open to visitors who are not logged in. Every other page asks them to log in first.
+    const open_tabs = [DASHBOARD, BOT_BUILDER, COPY_TRADING, CHART];
     const init_render = React.useRef(true);
     const hash = ['dashboard', 'bot_builder', 'free_bots', 'analysis', 'signals', 'derivscope', 'hedging', 'bulk', 'copy_trading', 'chart'];
     const { isDesktop } = useDevice();
@@ -404,8 +409,20 @@ const AppWrapper = observer(() => {
         };
     }, []);
 
+    React.useEffect(() => {
+        if (!is_logged_in && !open_tabs.includes(active_tab)) {
+            setActiveTab(DASHBOARD);
+            setShowLoginGate(true);
+        }
+    }, [is_logged_in, active_tab, setActiveTab]);
+
     const handleTabChange = React.useCallback(
         (tab_index: number) => {
+            if (!is_logged_in && !open_tabs.includes(tab_index)) {
+                setActiveTab(DASHBOARD);
+                setShowLoginGate(true);
+                return;
+            }
             setActiveTab(tab_index);
             const el_id = TAB_IDS[tab_index];
             if (el_id) {
@@ -416,7 +433,7 @@ const AppWrapper = observer(() => {
             }
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [active_tab]
+        [active_tab, is_logged_in]
     );
 
     // [AI]
@@ -431,6 +448,7 @@ const AppWrapper = observer(() => {
     // [/AI]
     return (
         <React.Fragment>
+            {show_login_gate && !is_logged_in && <LoginGate onClose={() => setShowLoginGate(false)} />}
             <div className='main'>
                 <div
                     className={classNames('main__container', {
