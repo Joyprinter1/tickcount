@@ -166,6 +166,7 @@ p{margin:0}
       <div class="seg" id="views" role="group" aria-label="View">
         <button type="button" data-v="wide" aria-pressed="true">Wide Eye</button>
         <button type="button" data-v="focus" aria-pressed="false">Focus</button>
+        <button type="button" data-v="compare" aria-pressed="false">Compare</button>
       </div>
       <span class="pill" id="feedpill" data-s="connecting"><i></i><b>Connecting</b></span>
     </div>
@@ -205,6 +206,30 @@ p{margin:0}
       </div>
       <button type="button" class="retry" id="to-focus" style="margin:12px 0 0;display:block;width:100%">Candles &amp; market movement ›</button>
     </div>
+    </section>
+    <div class="card">
+      <p class="h3">Last digits stream</p>
+      <div class="stream" id="f-stream"></div>
+      <p class="sub" id="f-stat" style="text-align:center">–</p>
+    </div>
+    <div id="wide-list"></div>
+    <p class="note">Each market's digit shares are counted over the ticks you pick. Colours show which digits appeared most and least. Past frequency does not change the odds of the next tick. Tap a market to see its digits and patterns at the top.</p>
+  </main>
+
+  <!-- COMPARE -->
+  <main id="v-compare" hidden>
+    <div class="card">
+      <div class="ch"><b id="c-name">–</b><span class="price" id="c-price">–</span></div>
+    </div>
+    <div class="card rf">
+      <p class="h3">Rise / Fall tick comparison</p>
+      <div class="strip rf-chips" style="justify-content:center"></div>
+      <div class="rfbar"><div class="lb"><span class="w">Rise</span><b class="rf-r">–</b></div><div class="tr"><i class="up"></i></div></div>
+      <div class="rfbar"><div class="lb"><span class="l">Fall</span><b class="rf-f">–</b></div><div class="tr"><i class="dn"></i></div></div>
+      <div class="rfbar"><div class="lb"><span>Strength</span><b class="rf-s">–</b></div><div class="tr"><i class="st"></i></div></div>
+      <div class="rfgo"><div class="rflab">–</div><button type="button" class="rfbtn" disabled>Waiting for ticks…</button></div>
+      <p class="sub" style="text-align:center">Counts how many of the last ticks went up or down. Strength is the gap between Rise and Fall. It shows what price has been doing, it does not predict the next tick. Test on Demo first.</p>
+    </div>
     <div class="card">
       <p class="h3">Pattern analysis</p>
       <div class="row" style="justify-content:center;gap:8px">
@@ -223,23 +248,7 @@ p{margin:0}
       <div class="rfgo"><div class="rflab" id="d-lab">–</div><button type="button" class="rfbtn" id="d-go" disabled>Waiting for ticks…</button></div>
       <p class="sub" style="text-align:center">Strength shows how far the leading side is above its normal share (50/50 for Even/Odd). It describes recent digits, it does not predict the next one. Test on Demo first.</p>
     </div>
-    </section>
-    <div class="card rf">
-      <p class="h3">Rise / Fall tick comparison</p>
-      <div class="strip rf-chips" style="justify-content:center"></div>
-      <div class="rfbar"><div class="lb"><span class="w">Rise</span><b class="rf-r">–</b></div><div class="tr"><i class="up"></i></div></div>
-      <div class="rfbar"><div class="lb"><span class="l">Fall</span><b class="rf-f">–</b></div><div class="tr"><i class="dn"></i></div></div>
-      <div class="rfbar"><div class="lb"><span>Strength</span><b class="rf-s">–</b></div><div class="tr"><i class="st"></i></div></div>
-      <div class="rfgo"><div class="rflab">–</div><button type="button" class="rfbtn" disabled>Waiting for ticks…</button></div>
-      <p class="sub" style="text-align:center">Counts how many of the last ticks went up or down. Strength is the gap between Rise and Fall. It shows what price has been doing, it does not predict the next tick. Test on Demo first.</p>
-    </div>
-    <div class="card">
-      <p class="h3">Last digits stream</p>
-      <div class="stream" id="f-stream"></div>
-      <p class="sub" id="f-stat" style="text-align:center">–</p>
-    </div>
-    <div id="wide-list"></div>
-    <p class="note">Each market's digit shares are counted over the ticks you pick. Colours show which digits appeared most and least. Past frequency does not change the odds of the next tick. Tap a market to see its digits and patterns at the top.</p>
+    <p class="note">Strength compares the two sides of each pair. It describes what the last ticks did, it does not predict the next one.</p>
   </main>
 
   <!-- FOCUS -->
@@ -270,15 +279,6 @@ p{margin:0}
       <div class="cleg"><span><i style="background:#F2B544"></i>EMA 9</span><span><i style="background:#6AA3F5"></i>EMA 21</span><span>▲ / ▼ = lines crossed</span></div>
       <p class="sub" id="cstat"></p>
       <p class="sub" style="text-align:center">Drag the chart sideways to look back, pinch (or use + and −) to zoom, double-tap to reset. Arrows mark where the fast line crossed the slow line. These are signals from past candles, not a promise about the next one.</p>
-    </div>
-    <div class="card rf">
-      <p class="h3">Rise / Fall tick comparison</p>
-      <div class="strip rf-chips" style="justify-content:center"></div>
-      <div class="rfbar"><div class="lb"><span class="w">Rise</span><b class="rf-r">–</b></div><div class="tr"><i class="up"></i></div></div>
-      <div class="rfbar"><div class="lb"><span class="l">Fall</span><b class="rf-f">–</b></div><div class="tr"><i class="dn"></i></div></div>
-      <div class="rfbar"><div class="lb"><span>Strength</span><b class="rf-s">–</b></div><div class="tr"><i class="st"></i></div></div>
-      <div class="rfgo"><div class="rflab">–</div><button type="button" class="rfbtn" disabled>Waiting for ticks…</button></div>
-      <p class="sub" style="text-align:center">Counts how many of the last ticks went up or down. Strength is the gap between Rise and Fall. It shows what price has been doing, it does not predict the next tick. Test on Demo first.</p>
     </div>
     <p class="note">Percentages are shares of the ticks counted, not predictions.</p>
   </main>
@@ -528,10 +528,10 @@ document.addEventListener('click',ev=>{
 });
 function renderFocus(){
   const m=MARKETS.find(x=>x.key===st.focus),d=mk[m.key];
-  $('#f-name').textContent=m.name;
+  $('#f-name').textContent=$('#c-name').textContent=m.name;
   if(!d.digits.length){$('#f-price').textContent='';$('#w-price').textContent='';$('#f-stat').textContent=d.err||'Collecting ticks…';return;}
   const s=stats(m.key,st.n),last=s.dg[s.dg.length-1];
-  $('#f-price').textContent=$('#w-price').textContent=fmt(d.prices[d.prices.length-1],d.pip);
+  $('#f-price').textContent=$('#w-price').textContent=$('#c-price').textContent=fmt(d.prices[d.prices.length-1],d.pip);
   $$('#f-digits .dg').forEach((el,i)=>{el.className='dg'+(s.rank[i]?' '+s.rank[i]:'')+(i===last?' now':'');$('small',el).textContent=s.pct[i].toFixed(2)+'%';});
   const o=s.order;
   $('#f-hi').textContent=o[0]+' · '+s.pct[o[0]].toFixed(1)+'%';
@@ -650,7 +650,8 @@ let dirty=true;
 function renderAll(){
   $('#v-wide').hidden=st.view!=='wide';
   $('#v-focus').hidden=st.view!=='focus';
-  $('#focus-mkt').hidden=st.view!=='focus';
+  $('#v-compare').hidden=st.view!=='compare';
+  $('#focus-mkt').hidden=st.view!=='focus'&&st.view!=='compare';
   $('#fam').hidden=st.view!=='wide';
   $$('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view?'true':'false'));
   $$('#fam button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===st.fam?'true':'false'));
@@ -661,7 +662,7 @@ function renderAll(){
   $$('#ind button').forEach(b=>b.setAttribute('aria-pressed',st.ind[b.dataset.i]?'true':'false'));
   $('#wd-mkt').value=st.focus;$('#focus-mkt').value=st.focus;
   renderFocus();
-  if(st.view==='wide')renderWide();else{if(!pub.ready&&!cd.c.length){cd.c=store.get(ccKey(st.focus,st.tf),[])||[];drawCandles()}candleSub();}
+  if(st.view==='wide')renderWide();else if(st.view==='focus'){if(!pub.ready&&!cd.c.length){cd.c=store.get(ccKey(st.focus,st.tf),[])||[];drawCandles()}candleSub();}
 }
 function openFocus(key){st.focus=key;st.view='focus';save();window.scrollTo(0,0);renderAll();}
 function toast(t,ok){let e=$('#td-toast');if(!e){e=document.createElement('div');e.id='td-toast';e.style.cssText='position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:88%;padding:10px 16px;border-radius:12px;font:600 13px system-ui,sans-serif;color:#fff;z-index:99;box-shadow:0 6px 20px rgba(0,0,0,.3);text-align:center';document.body.appendChild(e);}e.style.background=ok?'#16a34a':'#475569';e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>{e.style.display='none';},2600);}
