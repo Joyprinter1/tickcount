@@ -105,6 +105,18 @@ p{margin:0}
 .split .tr i:last-child{background:var(--loss)}
 .sub{font-size:12px;color:var(--muted);margin-top:8px}
 
+/* rise / fall */
+.rfbar{margin-top:12px}
+.rfbar .lb{display:flex;justify-content:space-between;font-weight:700;font-size:14px}
+.rfbar .w{color:var(--win)}.rfbar .l{color:var(--loss)}
+.rfbar .tr{height:9px;border-radius:6px;background:var(--raise);margin-top:4px;overflow:hidden}
+.rfbar .tr i{display:block;height:100%;border-radius:6px;transition:width .25s}
+.rfbar .up{background:var(--win)}.rfbar .dn{background:var(--loss)}.rfbar .st{background:var(--amber)}
+.rfgo{display:grid;grid-template-columns:1fr 1.2fr;gap:10px;margin-top:14px}
+.rflab{display:grid;place-items:center;border:2px solid var(--amber);color:var(--amber);border-radius:12px;font:700 16px var(--f-display);min-height:46px}
+.rflab[data-k=Strong]{border-color:var(--win);color:var(--win)}.rflab[data-k=Weak]{border-color:var(--line);color:var(--muted)}
+.rfbtn{border-radius:12px;background:var(--win);color:#fff;font:700 15px var(--f-display);min-height:46px;padding:0 10px}
+.rfbtn:disabled{background:var(--raise);color:var(--muted);cursor:default}
 /* focus */
 .big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .big div{border-radius:12px;padding:12px 6px;text-align:center;color:#fff}
@@ -207,6 +219,15 @@ p{margin:0}
       <div class="strip" id="f-24" style="justify-content:center"></div>
     </div>
     </section>
+    <div class="card rf">
+      <p class="h3">Rise / Fall tick comparison</p>
+      <div class="strip rf-chips" style="justify-content:center"></div>
+      <div class="rfbar"><div class="lb"><span class="w">Rise</span><b class="rf-r">–</b></div><div class="tr"><i class="up"></i></div></div>
+      <div class="rfbar"><div class="lb"><span class="l">Fall</span><b class="rf-f">–</b></div><div class="tr"><i class="dn"></i></div></div>
+      <div class="rfbar"><div class="lb"><span>Strength</span><b class="rf-s">–</b></div><div class="tr"><i class="st"></i></div></div>
+      <div class="rfgo"><div class="rflab">–</div><button type="button" class="rfbtn" disabled>Waiting for ticks…</button></div>
+      <p class="sub" style="text-align:center">Counts how many of the last ticks went up or down. Strength is the gap between Rise and Fall. It shows what price has been doing, it does not predict the next tick. Test on Demo first.</p>
+    </div>
     <div class="card">
       <p class="h3">Last digits stream</p>
       <div class="stream" id="f-stream"></div>
@@ -245,9 +266,14 @@ p{margin:0}
       <p class="sub" id="cstat"></p>
       <p class="sub" style="text-align:center">Drag the chart sideways to look back, pinch (or use + and −) to zoom, double-tap to reset. Arrows mark where the fast line crossed the slow line. These are signals from past candles, not a promise about the next one.</p>
     </div>
-    <div class="card">
-      <p class="h3">Market movement</p>
-      <div class="big"><div><b id="f-rise">–</b><small>Rise</small></div><div><b id="f-fall">–</b><small>Fall</small></div></div>
+    <div class="card rf">
+      <p class="h3">Rise / Fall tick comparison</p>
+      <div class="strip rf-chips" style="justify-content:center"></div>
+      <div class="rfbar"><div class="lb"><span class="w">Rise</span><b class="rf-r">–</b></div><div class="tr"><i class="up"></i></div></div>
+      <div class="rfbar"><div class="lb"><span class="l">Fall</span><b class="rf-f">–</b></div><div class="tr"><i class="dn"></i></div></div>
+      <div class="rfbar"><div class="lb"><span>Strength</span><b class="rf-s">–</b></div><div class="tr"><i class="st"></i></div></div>
+      <div class="rfgo"><div class="rflab">–</div><button type="button" class="rfbtn" disabled>Waiting for ticks…</button></div>
+      <p class="sub" style="text-align:center">Counts how many of the last ticks went up or down. Strength is the gap between Rise and Fall. It shows what price has been doing, it does not predict the next tick. Test on Demo first.</p>
     </div>
     <p class="note">Percentages are shares of the ticks counted, not predictions.</p>
   </main>
@@ -465,6 +491,30 @@ function buildFocus(){
   $('#bar').innerHTML=Array.from({length:10},(_,i)=>'<option value="'+i+'">Barrier '+i+'</option>').join('');
   $('#bar').value=String(st.bar);
 }
+/* ---------- rise / fall comparison ---------- */
+function rfRead(s){
+  const gap=Math.abs(s.rise-s.fall),dir=s.rise>s.fall?'CALL':s.fall>s.rise?'PUT':'';
+  const lab=!s.mv?'–':gap>=25?'Strong':gap>=10?'Moderate':'Weak';
+  return {gap,dir,lab,ok:!!dir&&gap>=10};
+}
+function renderRF(m,s){
+  const r=rfRead(s);
+  $$('.rf').forEach(el=>{
+    const q=x=>$(x,el);
+    q('.rf-chips').innerHTML=s.pr.slice(-24).map((v,i,a)=>i===0?'':'<span class="chip '+(v>a[i-1]?'a':v<a[i-1]?'b':'')+(i===a.length-1?' last':'')+'">'+(v>a[i-1]?'R':v<a[i-1]?'F':'=')+'</span>').join('');
+    q('.rf-r').textContent=s.mv?s.rise.toFixed(1)+'%':'–';q('.rf-f').textContent=s.mv?s.fall.toFixed(1)+'%':'–';q('.rf-s').textContent=s.mv?r.gap.toFixed(1)+'%':'–';
+    q('.up').style.width=s.rise+'%';q('.dn').style.width=s.fall+'%';q('.st').style.width=Math.min(100,r.gap*2)+'%';
+    const lb=q('.rflab');lb.textContent=r.lab;lb.dataset.k=r.lab;
+    const b=q('.rfbtn');b.disabled=!r.ok;b.dataset.d=r.dir;b.dataset.m=m.key;
+    b.textContent=!s.mv?'Waiting for ticks…':r.ok?'TRADE '+(r.dir==='CALL'?'RISE':'FALL'):'Weak, wait';
+  });
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('.rfbtn');if(!b||b.disabled)return;
+  const m=MARKETS.find(x=>x.key===b.dataset.m);if(!m)return;
+  const s=stats(m.key,st.n),r=rfRead(s);if(!r.ok)return;
+  try{window.parent.postMessage({type:'tickdesk:signal',signal:{symbol:m.sym,name:m.name,contract:r.dir,kind:'risefall',barrier:null,trigger:[],runs:30,ticks:5,stake:0.55,mult:2,tp:100,sl:20,rate:Math.round(r.dir==='CALL'?s.rise:s.fall),base:50,at:Date.now()}},window.location.origin);}catch(e){}
+});
 function renderFocus(){
   const m=MARKETS.find(x=>x.key===st.focus),d=mk[m.key];
   $('#f-name').textContent=m.name;
@@ -484,7 +534,7 @@ function renderFocus(){
   $('#f-pal').textContent=la;$('#f-pbl').textContent=lb;
   const chipHtml=(x,i,a)=>'<span class="chip '+(ca(x)?'a':'b')+(i===a.length-1?' last':'')+'">'+x+'</span>';
   $('#f-24').innerHTML=s.dg.slice(-24).map(chipHtml).join('');
-  $('#f-rise').textContent=s.mv?s.rise.toFixed(1)+'%':'–';$('#f-fall').textContent=s.mv?s.fall.toFixed(1)+'%':'–';
+  renderRF(m,s);
   $('#f-stream').innerHTML=s.dg.slice(-72).map(chipHtml).join('');
   $('#f-stat').textContent='Counting the last '+s.len+' ticks'+(s.len<st.n?' (of '+st.n+' requested)':'')+' · green = '+la+', red = '+lb;
 }
