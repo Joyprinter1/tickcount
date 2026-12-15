@@ -4,8 +4,11 @@
     'use strict';
     function loggedIn() {
         try {
+            var ks = ['active_loginid', 'authToken', 'auth_info', 'clientAccounts'];
+            for (var i = 0; i < ks.length; i++) if (localStorage.getItem(ks[i])) return true;
+            if (sessionStorage.getItem('deriv_accounts') || sessionStorage.getItem('auth_info')) return true;
             var list = JSON.parse(localStorage.getItem('accountsList') || '{}');
-            return !!localStorage.getItem('active_loginid') && Object.keys(list || {}).length > 0;
+            return Object.keys(list || {}).length > 0;
         } catch (e) { return false; }
     }
     if (loggedIn()) return;

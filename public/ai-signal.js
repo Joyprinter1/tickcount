@@ -30,8 +30,11 @@
 
     function loggedIn() {
         try {
-            var l = JSON.parse(localStorage.getItem('accountsList') || '{}');
-            return !!localStorage.getItem('active_loginid') && Object.keys(l || {}).length > 0;
+            var ks = ['active_loginid', 'authToken', 'auth_info', 'clientAccounts'];
+            for (var i = 0; i < ks.length; i++) if (localStorage.getItem(ks[i])) return true;
+            if (sessionStorage.getItem('deriv_accounts') || sessionStorage.getItem('auth_info')) return true;
+            var list = JSON.parse(localStorage.getItem('accountsList') || '{}');
+            return Object.keys(list || {}).length > 0;
         } catch (e) { return false; }
     }
     function get(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
