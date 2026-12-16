@@ -41,6 +41,7 @@ export function normalizeSocial(kind, raw) {
         return null;
     }
 }
+export const THEME_TABS = ['id-dbot-dashboard', 'id-bot-builder', 'id-free-bots', 'id-analysis', 'id-signals', 'id-derivscope', 'id-hedging', 'id-bulk', 'id-copy-trading', 'id-charts', 'id-analyzer', 'id-scanner', 'id-scanner-ai'];
 export const THEME_SURFACES = ['slate', 'navy', 'charcoal', 'forest', 'plum', 'black'];
 // Returns a clean { accent, accent2, surface } or null when the input is not a valid theme.
 export function normalizeTheme(t) {
@@ -54,6 +55,16 @@ export function normalizeTheme(t) {
     const tabActive = hex(t.tabActive);
     if (tabBg) out.tabBg = tabBg;
     if (tabActive) out.tabActive = tabActive;
+    const bg = hex(t.bg);
+    if (bg) out.bg = bg;
+    if (t.tabColors && typeof t.tabColors === 'object') {
+        const tc = {};
+        for (const id of THEME_TABS) {
+            const c = hex(t.tabColors[id]);
+            if (c) tc[id] = c;
+        }
+        if (Object.keys(tc).length) out.tabColors = tc;
+    }
     if (typeof t.preset === 'string' && /^[a-z0-9-]{1,24}$/.test(t.preset)) out.preset = t.preset;
     return out;
 }

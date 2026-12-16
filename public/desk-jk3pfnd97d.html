@@ -138,6 +138,13 @@ input[type=file]{width:100%;padding:10px;border:1px dashed var(--line);border-ra
         <label for="th-ta">Selected tab colour</label>
         <input type="color" id="th-ta" class="th-color" value="#F2B544">
         <button class="btn sec" id="th-tclr" type="button">Use the default tab colours</button>
+        <label>Colour of each page tab (Free Bots, Analysis tool, Signals and so on)</label>
+        <div id="th-tabs"></div>
+        <button class="btn sec" id="th-tabfun" type="button">Make the tabs colourful</button>
+        <button class="btn sec" id="th-tabclr" type="button">Clear tab colours</button>
+        <label for="th-bg">Page background colour (your own)</label>
+        <input type="color" id="th-bg" class="th-color" value="#0B1117">
+        <button class="btn sec" id="th-bgclr" type="button">Use a ready-made background instead</button>
         <label>Dark background style</label>
         <div class="th-grid" id="th-surf"></div>
         <div class="th-prev" aria-label="Preview"><span class="th-btn">Trade now</span><span class="th-pill">READY</span><span class="th-txt">This page shows your colours live. Save to publish them.</span></div>
@@ -439,22 +446,35 @@ const TH_PRESETS=[
   {id:'rose',name:'Rose',accent:'#FB7185',accent2:'#BE123C',surface:'charcoal'},
   {id:'graphite',name:'Graphite',accent:'#D1D5DB',accent2:'#475569',surface:'black'}
 ];
+const TH_TABS=[['id-dbot-dashboard','Dashboard'],['id-bot-builder','Bot Builder'],['id-free-bots','Free Bots'],['id-analysis','Analysis tool'],['id-signals','Signals'],['id-derivscope','DerivScope'],['id-hedging','Hedging'],['id-bulk','Bulk Trader'],['id-copy-trading','Copy Trading'],['id-charts','Charts'],['id-analyzer','Digit Analyzer'],['id-scanner','Scanner'],['id-scanner-ai','Scanner AI']];
+const TH_FUN=['#E11D48','#F97316','#EAB308','#22C55E','#14B8A6','#0EA5E9','#6366F1','#A855F7','#EC4899','#84CC16','#06B6D4','#F43F5E','#8B5CF6'];
 const TH_SURF=[['slate','Slate'],['navy','Navy'],['charcoal','Charcoal'],['forest','Forest'],['plum','Plum'],['black','Black']];
 let th={accent:'#F2B544',accent2:'#17608F',surface:'slate',preset:'gold'};
 function thRender(){
   $('#th-presets').innerHTML=TH_PRESETS.map(p=>'<button type="button" class="th-chip" data-p="'+p.id+'" aria-pressed="'+(th.preset===p.id)+'"><i><b style="background:'+p.accent+'"></b><b style="background:'+p.accent2+'"></b></i>'+p.name+'</button>').join('');
   $('#th-surf').innerHTML=TH_SURF.map(x=>{const c=window.tdTheme.surfaces[x[0]];return '<button type="button" class="th-chip" data-s="'+x[0]+'" aria-pressed="'+(th.surface===x[0])+'"><i><b style="background:'+c[0]+'"></b><b style="background:'+c[2]+'"></b></i>'+x[1]+'</button>';}).join('');
+  const tcs=th.tabColors||{};
+  $('#th-tabs').innerHTML=TH_TABS.map(x=>'<div class="row" style="align-items:center;gap:8px;margin:6px 0"><input type="color" class="th-color" style="width:64px;min-height:40px" data-t="'+x[0]+'" value="'+(tcs[x[0]]||'#131B23')+'"><span style="flex:1;font-weight:600">'+x[1]+'</span><button type="button" class="btn sec" style="min-height:36px;padding:6px 12px" data-x="'+x[0]+'">'+(tcs[x[0]]?'Reset':'Default')+'</button></div>').join('');
+  $('#th-bg').value=th.bg||window.tdTheme.surfaces[th.surface][0];
   $('#th-a').value=th.accent;$('#th-b').value=th.accent2;
   $('#th-tb').value=th.tabBg||window.tdTheme.surfaces[th.surface][1];$('#th-ta').value=th.tabActive||th.accent;
   window.tdTheme.apply(th);
 }
-$('#th-presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=TH_PRESETS.find(x=>x.id===b.dataset.p);th={accent:p.accent,accent2:p.accent2,surface:p.surface,preset:p.id};thRender();});
-$('#th-surf').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;th.surface=b.dataset.s;th.preset='custom';thRender();});
+$('#th-presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=TH_PRESETS.find(x=>x.id===b.dataset.p),th0=th;th={accent:p.accent,accent2:p.accent2,surface:p.surface,preset:p.id};if(th0.tabColors)th.tabColors=th0.tabColors;thRender();});
+$('#th-surf').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;th.surface=b.dataset.s;delete th.bg;th.preset='custom';thRender();});
 $('#th-a').addEventListener('input',e=>{th.accent=e.target.value.toUpperCase();th.preset='custom';window.tdTheme.apply(th);});
 $('#th-b').addEventListener('input',e=>{th.accent2=e.target.value.toUpperCase();th.preset='custom';window.tdTheme.apply(th);});
 $('#th-tb').addEventListener('input',e=>{th.tabBg=e.target.value.toUpperCase();th.preset='custom';window.tdTheme.apply(th);});
 $('#th-ta').addEventListener('input',e=>{th.tabActive=e.target.value.toUpperCase();th.preset='custom';window.tdTheme.apply(th);});
 $('#th-tclr').addEventListener('click',()=>{delete th.tabBg;delete th.tabActive;thRender();});
+$('#th-tabs').addEventListener('input',e=>{const t=e.target.dataset.t;if(!t)return;th.tabColors=Object.assign({},th.tabColors,{[t]:e.target.value.toUpperCase()});th.preset='custom';window.tdTheme.apply(th);});
+$('#th-tabs').addEventListener('change',thRender);
+$('#th-tabs').addEventListener('click',e=>{const t=e.target.dataset.x;if(!t||!th.tabColors)return;delete th.tabColors[t];if(!Object.keys(th.tabColors).length)delete th.tabColors;thRender();});
+$('#th-tabclr').addEventListener('click',()=>{delete th.tabColors;thRender();});
+$('#th-tabfun').addEventListener('click',()=>{th.tabColors={};TH_TABS.forEach((x,i)=>{th.tabColors[x[0]]=TH_FUN[i%TH_FUN.length];});th.preset='custom';thRender();});
+$('#th-bg').addEventListener('input',e=>{th.bg=e.target.value.toUpperCase();th.preset='custom';window.tdTheme.apply(th);});
+$('#th-bg').addEventListener('change',thRender);
+$('#th-bgclr').addEventListener('click',()=>{delete th.bg;thRender();});
 $('#th-a').addEventListener('change',thRender);$('#th-b').addEventListener('change',thRender);
 $('#th-save').onclick=async()=>{
   try{const j=await api('POST','settings',{theme:th});th=j.theme;try{localStorage.setItem('td.theme',JSON.stringify(th));}catch(e){}thRender();msg($('#th-msg'),'Saved. Every page of the site now uses these colours.',true);}catch(e){msg($('#th-msg'),e.message);}
