@@ -20,8 +20,14 @@
   function on(h) { return lum(h) > 0.4 ? '#1A1303' : '#FFFFFF'; }
   function valid(t) { return t && HEX.test(t.accent || '') && HEX.test(t.accent2 || '') && SURF[t.surface]; }
 
+  var TABS = ['id-dbot-dashboard', 'id-bot-builder', 'id-free-bots', 'id-analysis', 'id-signals', 'id-derivscope', 'id-hedging', 'id-bulk', 'id-copy-trading', 'id-charts', 'id-analyzer', 'id-scanner', 'id-scanner-ai'];
+  // A custom page background: the card, raised and line shades are worked out from it.
+  function surfFromBg(h) {
+    var light = lum(h) > 0.5, to = light ? '#000000' : '#FFFFFF';
+    return [h, mix(h, to, light ? 0.04 : 0.05), mix(h, to, light ? 0.08 : 0.09), mix(h, to, light ? 0.16 : 0.17)];
+  }
   function css(t) {
-    var A = t.accent, B = t.accent2, S = SURF[t.surface];
+    var A = t.accent, B = t.accent2, S = HEX.test(t.bg || '') ? surfFromBg(t.bg) : SURF[t.surface];
     var ink = lum(A) > 0.35 ? mix(A, '#000000', 0.45) : A;            // readable accent text on light pages
     var o = ':root:root{--accent:' + A + ';--on-accent:' + on(A) + ';--accent-ink:' + ink + ';--blue:' + B + ';--blk:' + mix(B, '#000000', 0.3) +
       ';--brand-red-coral:' + A + ';--brand-secondary:' + B + ';' + (amberIsAccent ? '--amber:' + A + ';' : '') + '}';
@@ -31,6 +37,16 @@
     o += '.theme--dark.theme--dark{--general-main-1:' + S[0] + ';--general-main-2:' + S[1] + ';--general-section-1:' + S[1] + ';--general-section-2:' + S[0] + ';--border-normal:' + S[3] + ';--brand-red-coral:' + A + ';--brand-secondary:' + B + '}';
     if (HEX.test(t.tabBg || '')) o += ':root:root{--td-tab-bg:' + t.tabBg + ';--td-tab-text:' + on(t.tabBg) + '}';
     if (HEX.test(t.tabActive || '')) o += ':root:root{--td-tab-active:' + t.tabActive + ';--td-tab-active-text:' + on(t.tabActive) + '}';
+    var tc = t.tabColors || {};
+    TABS.forEach(function (id) {
+      var c = tc[id];
+      if (!HEX.test(c || '')) return;
+      var q = id === 'id-charts' ? '[id^="id-charts"]' : '[id="' + id + '"]';
+      var fg = on(c), sel = mix(c, lum(c) > 0.4 ? '#000000' : '#FFFFFF', 0.18);
+      o += ':root:root li.dc-tabs__item' + q + '{background:' + c + ';color:' + fg + '}' +
+        ':root:root li.dc-tabs__item' + q + ' *{color:' + fg + ';fill:' + fg + '}' +
+        ':root:root li.dc-tabs__item.dc-tabs__active' + q + '{background:' + sel + ';box-shadow:inset 0 -4px 0 ' + fg + ';font-weight:700}';
+    });
     o += '.theme--light.theme--light{--brand-red-coral:' + A + ';--brand-secondary:' + B + '}';
     return o;
   }
@@ -45,7 +61,7 @@
   var saved = null;
   try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
   apply(saved);
-  window.tdTheme = { apply: apply, surfaces: SURF, valid: valid };
+  window.tdTheme = { apply: apply, surfaces: SURF, valid: valid, tabs: TABS };
 
   try {
     fetch('/api/settings', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
