@@ -39,7 +39,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (min-width:960px){.grid{grid-template-columns:repeat(4,1fr)}}
 .sec{grid-column:1/-1;margin:10px 2px 0;font-size:1.05rem;font-weight:700}.sec span{font-weight:500;opacity:.6;font-size:.85em}.sec:first-child{margin-top:0}
 .card{--a:#F2B544;background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--a) 8%,var(--surface)));border:1.5px solid color-mix(in srgb,var(--a) 45%,var(--line));border-radius:16px;box-shadow:var(--shadow);padding:7px;display:flex;flex-direction:column;gap:6px}
-.art{position:relative;aspect-ratio:16/8;display:grid;place-items:center;overflow:hidden;border-radius:14px}
+.art{position:relative;aspect-ratio:5/4;display:grid;place-items:center;overflow:hidden;border-radius:14px}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .art svg.bg{position:absolute;inset:0;width:100%;height:100%}
 .num{position:absolute;left:8px;top:8px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 15px var(--f-body);color:#fff;background:radial-gradient(circle at 30% 25%,#5b8cff,#1f3fb8);border:2px solid rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -54,6 +54,14 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn.on{background:linear-gradient(180deg,color-mix(in srgb,var(--a) 85%,#fff),var(--a));color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--a) 70%,#000)}
 .btn.off{background:var(--raise);color:var(--muted);border:1px solid var(--line);cursor:not-allowed}
 .btn[disabled]{opacity:.7}
+.say{position:absolute;left:6px;right:6px;bottom:6px;padding:6px 8px 7px;border-radius:10px;background:rgba(7,12,24,.74);border:1px solid color-mix(in srgb,var(--a) 55%,rgba(255,255,255,.2));backdrop-filter:blur(3px);color:#EAF1F8;font:600 9.5px/1.35 ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;box-shadow:0 0 14px color-mix(in srgb,var(--a) 35%,transparent)}
+.say .who{display:flex;justify-content:space-between;gap:6px;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--a) 70%,#fff);margin-bottom:3px}
+.say .who i{font-style:normal;opacity:.8}
+.say .tx{height:2.7em;overflow:hidden;word-break:break-word}
+.say .tx::after{content:'';display:inline-block;width:5px;height:10px;margin-left:2px;vertical-align:-1px;background:color-mix(in srgb,var(--a) 70%,#fff);animation:cb 1s steps(1) infinite}
+.say .bars{display:flex;gap:3px;margin-top:5px}.say .bars b{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.22)}.say .bars b.on{background:var(--a);box-shadow:0 0 6px var(--a)}
+@keyframes cb{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.say .tx::after{animation:none}}
 .state{margin:40px 8px;text-align:center;color:var(--muted)}
 .retry{margin-top:12px;padding:10px 16px;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:600}
 .skel{height:300px;border-radius:16px;background:linear-gradient(90deg,var(--raise),var(--surface),var(--raise));background-size:200% 100%;animation:sk 1.3s linear infinite;border:1px solid var(--line)}
@@ -81,6 +89,36 @@ const $=s=>document.querySelector(s);
 let bots=[],cats=[],cat='All';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const f=k<0?0:255,t=Math.abs(k);r=Math.round((f-r)*t+r);g=Math.round((f-g)*t+g);b=Math.round((f-b)*t+b);return'#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');}
+/* what each bot "says": its own description, split into short lines, plus two honest closing lines */
+function sayLines(b){
+  const out=String(b.description||'').split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean).slice(0,4).map(x=>x.length>58?x.slice(0,55)+'…':x);
+  out.unshift("I'm "+b.name+'.');
+  out.push('Check my settings before you run me.','Try me on a Demo account first.');
+  return out.slice(0,6);
+}
+const REDUCED=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+let sayTimer=null;
+function startSay(){
+  clearInterval(sayTimer);
+  const boxes=[...document.querySelectorAll('.say')].map((el,k)=>{
+    let lines;try{lines=JSON.parse(el.dataset.say)}catch(e){lines=[]}
+    el.querySelector('.bars').innerHTML=lines.map(()=>'<b></b>').join('');
+    return {el,lines,i:0,pos:0,hold:0,wait:k%6*6,vis:true,tx:el.querySelector('.tx'),n:el.querySelector('.who i'),bars:[...el.querySelectorAll('.bars b')]};
+  });
+  const paint=s=>{s.tx.textContent=s.lines[s.i].slice(0,s.pos);s.n.textContent=(s.i+1)+'/'+s.lines.length;s.bars.forEach((b,j)=>b.classList.toggle('on',j<=s.i));};
+  if(REDUCED){boxes.forEach(s=>{s.pos=s.lines[0].length;paint(s);});return;}
+  if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{const s=boxes.find(x=>x.el===e.target);if(s)s.vis=e.isIntersecting;}));boxes.forEach(s=>{s.vis=false;io.observe(s.el);});}
+  sayTimer=setInterval(()=>{
+    boxes.forEach(s=>{
+      if(!s.vis)return;
+      if(s.wait>0){s.wait--;return;}
+      const L=s.lines[s.i];
+      if(s.pos<L.length){s.pos+=1;paint(s);}
+      else if(s.hold<38){s.hold++;}
+      else{s.hold=0;s.pos=0;s.i=(s.i+1)%s.lines.length;paint(s);}
+    });
+  },45);
+}
 function art(b,i){
   const a=/^#[0-9a-f]{6}$/i.test(b.accent)?b.accent:'#F2B544',d=shade(a,-.55),l=shade(a,.55);
   const k='r'+i,hi=shade(a,.78),mid=shade(a,.45),dk=shade(a,-.6);
@@ -110,7 +148,8 @@ function art(b,i){
    '<circle cx="262" cy="92" r="19" fill="none" stroke="#fff" stroke-opacity=".4"/></svg>';
   const pic=b.image?'<img src="'+esc(b.image)+'" alt="" loading="lazy" decoding="async">':robot;
   return '<div class="art">'+pic+
-   '<span class="num">'+(i+1)+'</span><span class="chip">Free bots</span>'+(b.downloadable&&!b.premium?'':'<span class="prem">&#9733; PREMIUM</span>')+'</div>';
+   '<span class="num">'+(i+1)+'</span><span class="chip">Free bots</span>'+(b.downloadable&&!b.premium?'':'<span class="prem">&#9733; PREMIUM</span>')+
+   '<div class="say" data-say="'+esc(JSON.stringify(sayLines(b)))+'"><div class="who"><span>'+esc(b.name.slice(0,18))+'</span><i>1/1</i></div><div class="tx"></div><div class="bars"></div></div></div>';
 }
 function render(){
   const list=bots.filter(b=>cat==='All'||b.category===cat);
@@ -125,6 +164,7 @@ function render(){
   const st=$('#state');
   st.hidden=!!list.length;
   if(!list.length)st.innerHTML=bots.length?'No bots in this type yet.':'No bots yet. New bots will appear here soon.';
+  startSay();
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2800);}
 async function load(){
