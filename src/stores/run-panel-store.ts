@@ -579,6 +579,22 @@ export default class RunPanelStore {
 
     onBotTradeAgain = (is_trade_again: boolean) => {
         if (!is_trade_again) {
+            // The bot ended by itself (target profit, stop loss or runs reached), not because the person pressed Stop.
+            // Tell the celebration popup (public/bot-result.js) once the last contract has been counted.
+            setTimeout(() => {
+                try {
+                    const { total_profit, number_of_runs } = this.root_store.transactions.statistics;
+                    if (number_of_runs > 0 && total_profit > 0) {
+                        window.dispatchEvent(
+                            new CustomEvent('td:bot-finished', {
+                                detail: { profit: total_profit, currency: this.core.client?.currency || 'USD' },
+                            })
+                        );
+                    }
+                } catch (e) {
+                    // the popup is only a nicety, never break the bot for it
+                }
+            }, 900);
             this.stopBot();
         }
     };

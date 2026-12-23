@@ -45,6 +45,7 @@
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-title" content="Joytrader" />
         <script src="/pwa.js" defer></script>
+        <script src="/bot-result.js" defer></script>
 <title>Automate Your Trades | Deriv Bot</title>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -56,41 +57,41 @@
         </style>
         <style>
             /* Joytrader.site opening loader: shows instantly, fades out once the app is on screen. */
-            #td-splash{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7vh;box-sizing:border-box;
-                background:linear-gradient(rgba(8,12,18,.50),rgba(8,12,18,.72)),url(/img/robot-sunset.jpg) 62% 30%/cover,#0B1117;color:#E7EDF2;
+            #td-splash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(6vh + env(safe-area-inset-top,0px)) 20px calc(4vh + env(safe-area-inset-bottom,0px));box-sizing:border-box;cursor:pointer;
+                background:linear-gradient(rgba(8,12,18,.42),rgba(8,12,18,.78)),url(/img/robot-sunset.jpg) 62% 30%/cover,#0B1117;color:#E7EDF2;
                 font-family:'Bricolage Grotesque','Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-                font-size:16px;transition:opacity .55s ease,visibility .55s ease}
+                font-size:16px;transition:opacity .55s ease,visibility .55s ease;-webkit-tap-highlight-color:transparent}
             #td-splash.td-out{opacity:0;visibility:hidden;pointer-events:none}
             #td-splash *{box-sizing:border-box}
-            .td-wrap{width:min(320px,82vw);display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center}
-            .td-mark{position:relative;width:132px;height:132px;display:grid;place-items:center}
-            .td-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(242,181,68,.16);border-top-color:#F2B544;border-right-color:rgba(242,181,68,.55);animation:td-spin 1.6s cubic-bezier(.55,.15,.35,.85) infinite}
-            .td-ring.b{inset:12px;border-color:rgba(55,201,139,.14);border-bottom-color:#37C98B;border-left-color:rgba(55,201,139,.5);animation-duration:2.3s;animation-direction:reverse}
-            .td-glow{position:absolute;inset:26px;border-radius:50%;background:radial-gradient(circle,rgba(242,181,68,.25),transparent 70%);animation:td-pulse 2.2s ease-in-out infinite}
-            .td-chart{position:relative;width:76px;height:44px;overflow:visible}
-            .td-line{fill:none;stroke:#F2B544;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:140;stroke-dashoffset:140;animation:td-draw 2.4s ease-in-out infinite;filter:drop-shadow(0 0 6px rgba(242,181,68,.55))}
-            .td-dot{fill:#fff;animation:td-dot 2.4s ease-in-out infinite;filter:drop-shadow(0 0 5px #F2B544)}
-            .td-name{font-weight:700;font-size:28px;letter-spacing:-.02em;line-height:1}
+            .td-head{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+            .td-brand{display:flex;align-items:center;gap:12px}
+            .td-brand img{width:46px;height:46px;border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 6px 18px rgba(0,0,0,.5)}
+            .td-name{font-weight:800;font-size:34px;letter-spacing:-.02em;line-height:1;text-shadow:0 2px 14px rgba(0,0,0,.7)}
             .td-name b{color:#F2B544;font-weight:800}
-            .td-sub{margin-top:6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#8997A6;font-weight:500}
-            .td-digits{display:flex;gap:6px}
-            .td-digits i{font-style:normal;width:22px;height:28px;border-radius:7px;display:grid;place-items:center;font:600 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#8997A6;background:#131B23;border:1px solid #26323E;animation:td-hit 2s ease-in-out infinite;animation-delay:calc(var(--i)*.2s)}
-            .td-bar{width:100%;height:4px;border-radius:99px;background:#1A242E;overflow:hidden}
-            .td-bar i{display:block;height:100%;width:40%;border-radius:99px;background:linear-gradient(90deg,transparent,#F2B544,#37C98B);animation:td-slide 1.5s ease-in-out infinite}
-            .td-soc{display:none;flex-direction:column;align-items:center;gap:10px;margin-top:4px}
+            .td-sub{font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:#D5DCE4;font-weight:600;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+            .td-mid{width:min(420px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+            .td-pct{font-weight:800;font-size:78px;line-height:1;letter-spacing:-.03em;text-shadow:0 4px 24px rgba(0,0,0,.75);font-variant-numeric:tabular-nums}
+            .td-pct small{font-size:30px;margin-left:4px;color:#F2B544;font-weight:800}
+            .td-step{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+            .td-spin{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.22);border-top-color:#F2B544;animation:td-spin .9s linear infinite}
+            .td-segs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;width:100%;margin-top:4px}
+            .td-segs i{display:block;height:6px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+            .td-segs i b{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#F2B544,#FFE08A);box-shadow:0 0 10px rgba(242,181,68,.7);transition:width .25s linear}
+            .td-skip{font-size:14px;color:#D5DCE4;text-shadow:0 1px 8px rgba(0,0,0,.8);margin:4px 0 0}
+            .td-foot{width:min(420px,100%);display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+            .td-risk{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(242,181,68,.7);background:rgba(20,16,6,.62);color:#FFE9B0;border-radius:999px;padding:9px 16px;font:700 14px inherit;font-family:inherit;cursor:pointer;backdrop-filter:blur(4px)}
+            .td-risk:focus-visible{outline:2px solid #fff;outline-offset:2px}
+            .td-riskbox{display:none;width:100%;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.5;color:#E7EDF2;background:rgba(8,12,18,.82);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+            .td-riskbox.show{display:block}
+            .td-soc{display:none;align-items:center;gap:12px;align-self:center}
             .td-soc.show{display:flex}
-            .td-soc small{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#8997A6}
-            .td-soc div{display:flex;gap:14px}
-            .td-soc a{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#131B23;border:1px solid #26323E;transition:transform .15s,border-color .15s}
+            .td-soc small{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#D5DCE4}
+            .td-soc div{display:flex;gap:12px}
+            .td-soc a{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(19,27,35,.85);border:1px solid #26323E;transition:transform .15s,border-color .15s}
             .td-soc a:hover,.td-soc a:focus-visible{transform:translateY(-3px);border-color:#F2B544;outline:none}
-            .td-soc svg{width:30px;height:30px;display:block}
-            .td-msg{margin:0;font-size:14px;color:#8997A6;min-height:1.4em}
+            .td-soc svg{width:28px;height:28px;display:block}
             @keyframes td-spin{to{transform:rotate(360deg)}}
-            @keyframes td-pulse{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1.08)}}
-            @keyframes td-draw{0%{stroke-dashoffset:140}55%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:-140}}
-            @keyframes td-dot{0%{opacity:0;transform:translate(0,0)}8%{opacity:0}55%,85%{opacity:1}100%{opacity:0}}
-            @keyframes td-hit{0%,100%{color:#8997A6;background:#131B23;border-color:#26323E;transform:none}12%{color:#1A1303;background:#F2B544;border-color:#F2B544;transform:translateY(-4px)}30%{color:#8997A6;background:#131B23;border-color:#26323E;transform:none}}
-            @keyframes td-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+            @media (max-height:600px){.td-pct{font-size:56px}.td-name{font-size:28px}}
             @media (prefers-reduced-motion:reduce){#td-splash *{animation-duration:6s!important}}
         </style>
     </head>
@@ -108,23 +109,19 @@
         <!-- End Google Tag Manager (noscript) -->
 
         <div id="td-splash" role="status" aria-live="polite" aria-label="Loading Joytrader.site">
-            <div class="td-wrap">
-                <div class="td-mark">
-                    <span class="td-ring"></span><span class="td-ring b"></span><span class="td-glow"></span>
-                    <svg class="td-chart" viewBox="0 0 76 44" aria-hidden="true">
-                        <polyline class="td-line" points="2,34 16,26 26,31 38,14 49,22 60,6 74,12" />
-                        <circle class="td-dot" r="3.6" cx="74" cy="12" />
-                    </svg>
-                </div>
-                <div>
-                    <div class="td-name">joytrader<b>.site</b></div>
-                    <div class="td-sub">Signals &middot; Analysis &middot; Bots</div>
-                </div>
-                <div class="td-digits" aria-hidden="true">
-                    <i style="--i:0">0</i><i style="--i:1">1</i><i style="--i:2">2</i><i style="--i:3">3</i><i style="--i:4">4</i><i style="--i:5">5</i><i style="--i:6">6</i><i style="--i:7">7</i><i style="--i:8">8</i><i style="--i:9">9</i>
-                </div>
-                <div class="td-bar"><i></i></div>
-                <p class="td-msg" id="td-msg">Warming up your trading desk&hellip;</p>
+            <div class="td-head">
+                <div class="td-brand"><img src="/icons/icon-192.png" alt="" width="46" height="46" /><div class="td-name">joytrader<b>.site</b></div></div>
+                <div class="td-sub">Trading workspace</div>
+            </div>
+            <div class="td-mid">
+                <div class="td-pct"><span id="td-pct">0</span><small>%</small></div>
+                <div class="td-step"><span class="td-spin" aria-hidden="true"></span><span id="td-msg">Starting up</span></div>
+                <div class="td-segs" id="td-segs" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+                <p class="td-skip">Tap anywhere to skip</p>
+            </div>
+            <div class="td-foot">
+                <button type="button" class="td-risk" id="td-risk" aria-expanded="false" aria-controls="td-riskbox">&#9888; Risk Disclaimer</button>
+                <div class="td-riskbox" id="td-riskbox">Trading involves risk and you can lose some or all of your money. Signals, bots and analysis only describe recent price behaviour and never guarantee a profit. Trade only money you can afford to lose, and try every bot on a Demo account first.</div>
                 <div class="td-soc" id="td-soc"><small>Reach us</small><div id="td-soc-links"></div></div>
             </div>
         </div>
@@ -159,14 +156,36 @@
                         if (j && j.socials) { showSocials(j.socials); try { localStorage.setItem('td.socials', JSON.stringify(j.socials)); } catch (e) {} }
                     }).catch(function () {});
                 } catch (e) {}
-                var msgs = ['Warming up your trading desk\u2026', 'Connecting to live markets\u2026', 'Loading your bot builder\u2026', 'Syncing signals and analysis\u2026', 'Almost there\u2026'];
-                var msg = document.getElementById('td-msg'), k = 0;
-                var rot = setInterval(function () { k = Math.min(k + 1, msgs.length - 1); if (msg) msg.textContent = msgs[k]; }, 1800);
+                var STEPS = ['Starting up', 'Connecting to markets', 'Loading bot builder', 'Syncing signals', 'Preparing analysis', 'Almost ready'];
+                var msg = document.getElementById('td-msg'), pctEl = document.getElementById('td-pct');
+                var bars = document.querySelectorAll('#td-segs b'), shown = -1;
+                function paint(p) {
+                    p = Math.max(0, Math.min(100, Math.round(p)));
+                    if (p === shown) return; shown = p;
+                    if (pctEl) pctEl.textContent = p;
+                    var step = Math.min(STEPS.length - 1, Math.floor(p / (100 / STEPS.length)));
+                    if (msg) msg.textContent = STEPS[p >= 100 ? STEPS.length - 1 : step];
+                    for (var i = 0; i < bars.length; i++) {
+                        var seg = 100 / bars.length, f = (p - i * seg) / seg;
+                        bars[i].style.width = Math.max(0, Math.min(1, f)) * 100 + '%';
+                    }
+                }
+                var rb = document.getElementById('td-risk'), rbox = document.getElementById('td-riskbox');
+                if (rb && rbox) rb.addEventListener('click', function (e) { e.stopPropagation(); var on = rbox.classList.toggle('show'); rb.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+                if (rbox) rbox.addEventListener('click', function (e) { e.stopPropagation(); });
+                splash.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) return; hide(); });
                 window.addEventListener('load', function () { loaded = true; });
+                var tick = setInterval(function () {
+                    if (done) return;
+                    var age = Date.now() - start;
+                    // eases towards 96% and never claims 100% until the app is really on screen
+                    paint(96 * (1 - Math.exp(-age / 2300)));
+                }, 80);
                 function hide() {
-                    if (done) return; done = true; clearInterval(rot); clearInterval(poll);
-                    splash.classList.add('td-out');
-                    setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 800);
+                    if (done) return; done = true; clearInterval(tick); clearInterval(poll);
+                    paint(100);
+                    setTimeout(function () { splash.classList.add('td-out'); }, 250);
+                    setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 1000);
                 }
                 var poll = setInterval(function () {
                     var root = document.getElementById('root');
