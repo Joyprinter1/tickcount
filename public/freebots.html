@@ -62,6 +62,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .say .bars{display:flex;gap:3px;margin-top:5px}.say .bars b{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.22)}.say .bars b.on{background:var(--a);box-shadow:0 0 6px var(--a)}
 @keyframes cb{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.say .tx::after{animation:none}}
+.sub{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;margin:0 0 12px;border-radius:18px;background:linear-gradient(180deg,#14224F,#0E1A3E);border:1px solid #223468}
+.sub button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border-radius:14px;font:700 13px var(--f-body);color:#9FB3E8;text-align:center}
+.sub button[aria-selected=true]{background:linear-gradient(180deg,#3B82F6,#1D4ED8);color:#fff;box-shadow:0 0 18px rgba(59,130,246,.65)}
+.calc{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.calc h2{margin:0 0 4px;font:800 20px var(--f-display)}.calc>p{margin:0 0 12px;color:var(--muted)}
+.calc .f{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.calc label{font-size:12px;color:var(--muted);font-weight:600}
+.calc input{width:100%;margin-top:4px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raise);color:var(--fg);padding:0 10px;font:700 16px var(--f-body)}
+.calc table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}.calc td,.calc th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}.calc th:first-child,.calc td:first-child{text-align:left}.calc th{color:var(--muted);font-size:12px}
+.calc .tot{margin-top:12px;padding:12px;border-radius:12px;background:rgba(242,106,126,.12);border:1px solid rgba(242,106,126,.4);font-weight:700}
+.calc .warn{margin:10px 2px 0;font-size:12.5px;color:var(--muted)}
 .state{margin:40px 8px;text-align:center;color:var(--muted)}
 .retry{margin-top:12px;padding:10px 16px;border-radius:10px;background:var(--fg);color:var(--bg);font-weight:600}
 .skel{height:300px;border-radius:16px;background:linear-gradient(90deg,var(--raise),var(--surface),var(--raise));background-size:200% 100%;animation:sk 1.3s linear infinite;border:1px solid var(--line)}
@@ -73,7 +83,24 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 </head>
 <body>
 <div class="app">
-  <section class="hero">
+  <div class="sub" role="tablist" aria-label="Bots and tools">
+    <button type="button" role="tab" data-t="free" aria-selected="true">&#129302; Free Bots</button>
+    <button type="button" role="tab" data-t="premium" aria-selected="false">&#9733; Premium Bots</button>
+    <button type="button" role="tab" data-t="calc" aria-selected="false">&#129518; Calculator</button>
+  </div>
+  <section class="calc" id="calc" hidden>
+    <h2>Martingale calculator</h2>
+    <p>See how fast a losing streak grows before you run a bot.</p>
+    <div class="f">
+      <div><label for="c-stake">Stake</label><input id="c-stake" type="number" inputmode="decimal" min="0.35" step="0.01" value="0.55"></div>
+      <div><label for="c-mult">Multiplier</label><input id="c-mult" type="number" inputmode="decimal" min="1" step="0.1" value="2"></div>
+      <div><label for="c-n">Losses in a row</label><input id="c-n" type="number" inputmode="numeric" min="1" max="12" step="1" value="6"></div>
+    </div>
+    <table><thead><tr><th>Trade</th><th>Stake</th><th>Total at risk</th></tr></thead><tbody id="c-rows"></tbody></table>
+    <div class="tot" id="c-tot"></div>
+    <p class="warn">Set your stop loss below the total, and test on a Demo account first. A bot can lose several trades in a row, and martingale makes each loss bigger.</p>
+  </section>
+  <section class="hero" id="hero">
     <h1>Free <b>bots</b></h1>
     <p>Pick a bot, load it into Deriv&rsquo;s bot builder, check the settings and tap Run.</p>
     <div class="chips" id="chips" role="group" aria-label="Bot type"></div>
@@ -151,19 +178,34 @@ function art(b,i){
    '<span class="num">'+(i+1)+'</span><span class="chip">Free bots</span>'+(b.downloadable&&!b.premium?'':'<span class="prem">&#9733; PREMIUM</span>')+
    '<div class="say" data-say="'+esc(JSON.stringify(sayLines(b)))+'"><div class="who"><span>'+esc(b.name.slice(0,18))+'</span><i>1/1</i></div><div class="tx"></div><div class="bars"></div></div></div>';
 }
+let tab='free';
+const isPremB=b=>!(b.downloadable&&!b.premium);
+function setTab(t){
+  tab=t;
+  document.querySelectorAll('.sub button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===t)));
+  const calc=t==='calc';
+  $('#calc').hidden=!calc;$('#hero').hidden=calc;$('#grid').hidden=calc;$('#state').hidden=true;document.querySelector('.note').hidden=calc;
+  if(calc)runCalc();else render();
+}
+function runCalc(){
+  const st=Math.max(0,+$('#c-stake').value||0),m=Math.max(1,+$('#c-mult').value||1),n=Math.min(12,Math.max(1,Math.round(+$('#c-n').value||1)));
+  let cur=st,tot=0,h='';
+  for(let i=1;i<=n;i++){tot+=cur;h+='<tr><td>'+i+'</td><td>'+cur.toFixed(2)+'</td><td>'+tot.toFixed(2)+'</td></tr>';cur*=m;}
+  $('#c-rows').innerHTML=h;
+  $('#c-tot').textContent=n+' loss'+(n>1?'es':'')+' in a row would cost '+tot.toFixed(2)+' in total.';
+}
 function render(){
-  const list=bots.filter(b=>cat==='All'||b.category===cat);
+  if(tab==='calc')return;
+  const list=bots.filter(b=>(cat==='All'||b.category===cat)&&(tab==='premium'?isPremB(b):!isPremB(b)));
   $('#chips').innerHTML=['All'].concat(cats.filter(c=>bots.some(b=>b.category===c))).map(c=>'<button type="button" data-c="'+esc(c)+'" aria-pressed="'+(c===cat)+'">'+esc(c)+'</button>').join('');
   const g=$('#grid');g.hidden=!list.length;
   const isPrem=b=>!(b.downloadable&&!b.premium);
   const cardOf=(b,i)=>'<article class="card" style="--a:'+(/^#[0-9a-f]{6}$/i.test(b.accent)?b.accent:'#F2B544')+'">'+art(b,i)+'<div class="body"><span class="acc">'+(b.downloadable&&!b.premium?'Open access':'Premium')+' <i>&middot; '+esc(b.category)+'</i></span><b>'+esc(b.name)+'</b>'+(b.description?'<small>'+esc(b.description)+'</small>':'')+
     (b.downloadable?'<button type="button" class="btn on" data-load="'+b.id+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>'+'Load bot'+'</button>':'<button type="button" class="btn off" disabled>&#128274; Premium &middot; locked</button>')+'</div></article>';
-  const pr=list.filter(isPrem),fr=list.filter(b=>!isPrem(b));
-  const sec=(t,a)=>a.length?'<h2 class="sec">'+t+' <span>'+a.length+'</span></h2>'+a.map((b,i)=>cardOf(b,i)).join(''):'';
-  g.innerHTML=sec('Premium bots',pr)+sec('Free bots',fr);
+  g.innerHTML=list.map((b,i)=>cardOf(b,i)).join('');
   const st=$('#state');
   st.hidden=!!list.length;
-  if(!list.length)st.innerHTML=bots.length?'No bots in this type yet.':'No bots yet. New bots will appear here soon.';
+  if(!list.length)st.innerHTML=bots.length?(tab==='premium'?'No premium bots yet.':'No bots in this type yet.'):'No bots yet. New bots will appear here soon.';
   startSay();
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2800);}
@@ -178,6 +220,7 @@ async function load(){
   }
 }
 document.addEventListener('click',async e=>{
+  const tb=e.target.closest('[data-t]');if(tb){setTab(tb.dataset.t);return;}
   const c=e.target.closest('[data-c]');if(c){cat=c.dataset.c;render();return;}
   if(e.target.id==='retry'){load();return;}
   const b=e.target.closest('[data-load]');if(!b)return;
@@ -193,6 +236,8 @@ document.addEventListener('click',async e=>{
   }catch(err){toast('Could not get that bot. Try again.');}
   finally{b.disabled=false;}
 });
+['c-stake','c-mult','c-n'].forEach(id=>document.getElementById(id).addEventListener('input',runCalc));
+runCalc();
 load();
 </script>
 </body>
