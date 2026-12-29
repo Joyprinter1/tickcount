@@ -584,7 +584,7 @@ export default class RunPanelStore {
             setTimeout(() => {
                 try {
                     const { total_profit, number_of_runs } = this.root_store.transactions.statistics;
-                    if (number_of_runs > 0 && total_profit > 0) {
+                    if (number_of_runs > 0) {
                         window.dispatchEvent(
                             new CustomEvent('td:bot-finished', {
                                 detail: { profit: total_profit, currency: this.core.client?.currency || 'USD' },

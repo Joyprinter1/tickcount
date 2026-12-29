@@ -1,4 +1,4 @@
-/* Celebration popup: shown when a bot stops by itself while the session is in profit.
+/* Celebration popup: shown when a bot stops by itself: profit (celebration), loss or break-even.
    The run panel fires the 'td:bot-finished' event (see run-panel-store.ts). */
 (function () {
     if (window.top !== window) return;
@@ -16,6 +16,7 @@
         '#td-win .box{position:relative;border-radius:16px;padding:14px 10px;margin-bottom:18px;background:rgba(15,23,42,.55);border:1px solid rgba(125,211,252,.45);box-shadow:inset 0 0 22px rgba(56,189,248,.18),0 0 18px rgba(99,102,241,.35)}' +
         '#td-win .box small{display:block;font-size:12px;letter-spacing:.16em;font-weight:700;color:#93C5FD}' +
         '#td-win .box b{display:block;margin-top:4px;font-size:38px;font-weight:800;color:#67E8F9;text-shadow:0 0 16px rgba(34,211,238,.85),0 0 34px rgba(34,211,238,.5)}' +
+        '#td-win .box b.neg{color:#FDA4AF;text-shadow:0 0 16px rgba(251,113,133,.8),0 0 34px rgba(251,113,133,.45)}' +
         '#td-win button{position:relative;width:100%;min-height:50px;border:0;border-radius:14px;font:800 18px system-ui,sans-serif;color:#04122E;cursor:pointer;' +
         'background:linear-gradient(90deg,#22D3EE,#60A5FA 50%,#A78BFA);box-shadow:0 0 22px rgba(34,211,238,.6),0 0 44px rgba(167,139,250,.4)}' +
         '#td-win button:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
@@ -36,10 +37,12 @@
             dots += '<i style="left:' + Math.round(Math.random() * 100) + '%;background:' + COLORS[i % COLORS.length] + ';animation-duration:' + (2.6 + Math.random() * 2.4).toFixed(1) + 's;animation-delay:' + (Math.random() * 2.5).toFixed(1) + 's;box-shadow:0 0 8px ' + COLORS[i % COLORS.length] + '"></i>';
         }
         var amt = Number(d.profit); if (!isFinite(amt)) return;
-        var el = document.createElement('div'); el.id = 'td-win'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Bot finished in profit');
-        el.innerHTML = '<div class="c"><div class="dots">' + dots + '</div><div class="badge">🎉</div><h2>Congratulations!</h2>' +
-            '<p class="sub">🎯 Your bot finished in profit</p>' +
-            '<div class="box"><small>TOTAL PROFIT</small><b>+' + amt.toFixed(2) + ' ' + esc(d.currency || 'USD') + '</b></div>' +
+        var win = amt > 0, loss = amt < 0;
+        var label = win ? 'Bot finished in profit' : loss ? 'Bot finished with a loss' : 'Bot finished at break-even';
+        var el = document.createElement('div'); el.id = 'td-win'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label);
+        el.innerHTML = '<div class="c"><div class="dots">' + (win ? dots : '') + '</div><div class="badge">' + (win ? '🎉' : loss ? '📉' : '➖') + '</div><h2>' + (win ? 'Congratulations!' : 'Bot finished') + '</h2>' +
+            '<p class="sub">' + (win ? '🎯 Your bot finished in profit' : loss ? 'Your bot finished with a loss' : 'Your bot finished at break-even') + '</p>' +
+            '<div class="box"><small>' + (win ? 'TOTAL PROFIT' : loss ? 'TOTAL LOSS' : 'TOTAL RESULT') + '</small><b' + (loss ? ' class="neg"' : '') + '>' + (win ? '+' : loss ? '-' : '') + Math.abs(amt).toFixed(2) + ' ' + esc(d.currency || 'USD') + '</b></div>' +
             '<button type="button" id="td-win-ok">OK</button><p class="note">Past results do not guarantee future ones. Trade only what you can afford to lose.</p></div>';
         document.body.appendChild(el);
         var close = function () { el.remove(); };
