@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import './chart-switcher.scss';
 
 const KEY = 'td.chartview';
+const EO_KEY = 'td.chart.eo';
 const DERIV_CHARTS_URL = 'https://charts.deriv.com/deriv?hide-signup=true';
 
 /**
@@ -17,6 +18,23 @@ const ChartSwitcher = ({ children }: { children: React.ReactNode }) => {
         }
     });
     const [tv_opened, setTvOpened] = useState(view === 'tv');
+    // Even/Odd timer panel under the chart: open by default, remembered once the person closes it.
+    const [eo_open, setEoOpen] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem(EO_KEY) !== '0';
+        } catch {
+            return true;
+        }
+    });
+    const toggleEo = () => {
+        const next = !eo_open;
+        setEoOpen(next);
+        try {
+            localStorage.setItem(EO_KEY, next ? '1' : '0');
+        } catch {
+            // ignore
+        }
+    };
 
     const pick = (v: 'smart' | 'tv') => {
         setView(v);
@@ -53,6 +71,24 @@ const ChartSwitcher = ({ children }: { children: React.ReactNode }) => {
             <div className='chart-switcher__bar'>
                 {btn('smart', 'Deriv Chart')}
                 {btn('tv', 'TradingView')}
+                <button
+                    type='button'
+                    onClick={toggleEo}
+                    aria-pressed={eo_open}
+                    className='chart-switcher__eo-btn'
+                    style={{
+                        padding: '6px 14px',
+                        borderRadius: 16,
+                        border: '1px solid var(--general-section-1, #444)',
+                        background: eo_open ? 'var(--button-primary-default, #ff444f)' : 'transparent',
+                        color: eo_open ? '#fff' : 'var(--text-general, inherit)',
+                        fontWeight: 600,
+                        fontSize: 13,
+                        cursor: 'pointer',
+                    }}
+                >
+                    Even/Odd timer
+                </button>
                 {view === 'tv' && (
                     <a
                         href='https://charts.deriv.com/deriv'
@@ -77,6 +113,9 @@ const ChartSwitcher = ({ children }: { children: React.ReactNode }) => {
                     />
                 )}
             </div>
+            {eo_open && (
+                <iframe className='chart-switcher__eo' title='Even/Odd timer' src='/eo-panel.html' />
+            )}
         </div>
     );
 };

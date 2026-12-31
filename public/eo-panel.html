@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Even/Odd Timer</title>
+<script src="/theme.js"></script>
+<style>
+:root{
+  --bg:#EDF0F3; --surface:#FFFFFF; --raise:#F2F5F8; --line:#D9DFE6;
+  --fg:#101C26; --muted:#5B6977; --accent:#F0B03A; --on-accent:#1B1303;
+  --even:#2F6FD0; --even-soft:#DEE9FA; --odd:#E0801B; --odd-soft:#FBEBD5; --win:#10915E;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1117; --surface:#131B23; --raise:#1A242E; --line:#26323E;
+    --fg:#E7EDF2; --muted:#8997A6; --accent:#F2B544; --on-accent:#1A1303;
+    --even:#6AA3F5; --even-soft:#17294A; --odd:#F2A04A; --odd-soft:#3A2A14; --win:#37C98B;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1117; --surface:#131B23; --raise:#1A242E; --line:#26323E;
+  --fg:#E7EDF2; --muted:#8997A6; --accent:#F2B544; --on-accent:#1A1303;
+  --even:#6AA3F5; --even-soft:#17294A; --odd:#F2A04A; --odd-soft:#3A2A14; --win:#37C98B;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{padding:8px max(12px,env(safe-area-inset-left,0px)) 8px max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:8px}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.set label{display:flex;flex-direction:column;gap:2px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);min-width:0}
+.set select{font:600 12.5px system-ui,sans-serif;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 6px;max-width:100%}
+.set .mk{grid-column:1/-1}.set select{width:100%}
+.strip{display:flex;gap:3px;overflow:hidden;justify-content:flex-end;min-height:26px}
+.chip{flex:0 0 auto;width:22px;height:26px;border-radius:6px;display:grid;place-items:center;font:700 12px ui-monospace,Menlo,Consolas,monospace}
+.chip.e{background:var(--even-soft);color:var(--even);box-shadow:inset 0 -2px 0 var(--even)}
+.chip.o{background:var(--odd-soft);color:var(--odd);box-shadow:inset 0 -2px 0 var(--odd)}
+.row{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:stretch}
+.timer{min-width:92px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:center}
+.timer small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.timer b{display:block;font:800 30px/1.1 ui-monospace,Menlo,Consolas,monospace}
+.timer .bar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}
+.timer .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s linear}
+.timer.go{border-color:var(--accent);box-shadow:0 0 0 2px rgba(240,176,58,.35)}
+.timer.go b{color:var(--accent)}
+.stats{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.split{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
+.split i{display:block;height:100%;transition:width .3s}
+.split .e{background:var(--even)}.split .o{background:var(--odd)}
+.pc{display:flex;justify-content:space-between;font-weight:700;font-size:12.5px}
+.pc .e{color:var(--even)}.pc .o{color:var(--odd)}
+.streak{font-size:12.5px;color:var(--muted)}
+.streak b{color:var(--fg)}
+.status{font-weight:700;font-size:12.5px;padding:6px 10px;border-radius:9px;background:var(--raise);color:var(--muted)}
+.status.flag{background:var(--odd-soft);color:var(--odd)}
+.status.go{background:var(--accent);color:var(--on-accent)}
+.note{margin:0;font-size:11px;color:var(--muted)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#aaa;margin-right:4px;vertical-align:1px}
+.dot.live{background:var(--win)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="set">
+    <label class="mk">Market<select id="mk"></select></label>
+    <label>Timer<select id="tm"><option value="15">Every 15s</option><option value="30">Every 30s</option><option value="60">Every 60s</option></select></label>
+    <label>Streak<select id="sk"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+    <label>Count<select id="ct"><option value="20">Last 20</option><option value="50">Last 50</option><option value="100">Last 100</option></select></label>
+  </div>
+  <div class="strip" id="strip" aria-label="Latest digits"></div>
+  <div class="row">
+    <div class="timer" id="timer"><small>Next window</small><b id="secs">--</b><div class="bar"><i id="bar"></i></div></div>
+    <div class="stats">
+      <div class="pc"><span class="e">Even <span id="pe">--</span></span><span class="o">Odd <span id="po">--</span></span></div>
+      <div class="split"><i class="e" id="se" style="width:50%"></i><i class="o" id="so" style="width:50%"></i></div>
+      <div class="streak" id="streak">Streak: --</div>
+    </div>
+  </div>
+  <div class="status" id="status">Connecting…</div>
+  <p class="note"><span class="dot" id="dot"></span>Digits are random. A streak does not make the next digit more likely. This is a timing guide only, so use a fixed stake and try it on Demo.</p>
+</div>
+<script>
+const MARKETS=[
+  ['R_10','Volatility 10'],['R_25','Volatility 25'],['R_50','Volatility 50'],['R_75','Volatility 75'],['R_100','Volatility 100'],
+  ['1HZ10V','Volatility 10 (1s)'],['1HZ15V','Volatility 15 (1s)'],['1HZ25V','Volatility 25 (1s)'],['1HZ30V','Volatility 30 (1s)'],
+  ['1HZ50V','Volatility 50 (1s)'],['1HZ75V','Volatility 75 (1s)'],['1HZ90V','Volatility 90 (1s)'],['1HZ100V','Volatility 100 (1s)']
+];
+const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id=1089'];
+const $=s=>document.querySelector(s);
+const KEY='td.eo';
+let cfg={mk:'1HZ100V',tm:30,sk:3,ct:50};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
+$('#mk').innerHTML=MARKETS.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('');
+if(!MARKETS.some(m=>m[0]===cfg.mk))cfg.mk='1HZ100V';
+$('#mk').value=cfg.mk;$('#tm').value=String(cfg.tm);$('#sk').value=String(cfg.sk);$('#ct').value=String(cfg.ct);
+
+let ws=null,epIdx=0,retry=0,digits=[],pip=2,live=false,seq=1,cur='';
+const digitOf=q=>{const s=Number(q).toFixed(pip);return +s[s.length-1];};
+
+function connect(){
+  clearTimeout(retry);
+  let w;
+  try{w=new WebSocket(EP[epIdx%EP.length]);}catch(e){epIdx++;retry=setTimeout(connect,2000);return;}
+  ws=w;
+  w.onopen=()=>{live=true;subscribe();};
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}onMsg(m);};
+  w.onerror=()=>{};
+  w.onclose=()=>{if(ws!==w)return;live=false;epIdx++;render();retry=setTimeout(connect,2000);};
+}
+function subscribe(){
+  if(!ws||ws.readyState!==1)return;
+  cur=cfg.mk;digits=[];
+  ws.send(JSON.stringify({forget_all:'ticks'}));
+  ws.send(JSON.stringify({ticks_history:cur,count:100,end:'latest',style:'ticks',req_id:seq++}));
+  ws.send(JSON.stringify({ticks:cur,subscribe:1,req_id:seq++}));
+  render();
+}
+function onMsg(m){
+  if(m.error)return;
+  if(m.history&&m.echo_req&&m.echo_req.ticks_history===cur){
+    if(m.pip_size!=null)pip=m.pip_size;
+    digits=(m.history.prices||[]).map(digitOf).slice(-200);
+    render();
+  }else if(m.tick&&m.tick.symbol===cur){
+    if(m.tick.pip_size!=null)pip=m.tick.pip_size;
+    digits.push(digitOf(m.tick.quote));
+    if(digits.length>200)digits.shift();
+    render();
+  }
+}
+function stats(){
+  const n=Math.min(cfg.ct,digits.length),last=digits.slice(-n);
+  const ev=last.filter(d=>d%2===0).length;
+  let streak=0,type='';
+  if(digits.length){
+    const t=digits[digits.length-1]%2;
+    for(let i=digits.length-1;i>=0&&digits[i]%2===t;i--)streak++;
+    type=t===0?'Even':'Odd';
+  }
+  return {n,ev,streak,type};
+}
+function render(){
+  $('#dot').className='dot'+(live&&digits.length?' live':'');
+  const strip=digits.slice(-Math.max(8,Math.floor(($('#strip').clientWidth||300)/25)));
+  $('#strip').innerHTML=strip.map(d=>'<span class="chip '+(d%2?'o':'e')+'">'+d+'</span>').join('');
+  const s=stats();
+  if(!s.n){$('#status').textContent=live?'Loading digits…':'Connecting…';$('#status').className='status';return;}
+  const pe=Math.round(s.ev/s.n*100);
+  $('#pe').textContent=pe+'%';$('#po').textContent=(100-pe)+'%';
+  $('#se').style.width=pe+'%';$('#so').style.width=(100-pe)+'%';
+  $('#streak').innerHTML='Streak: <b>'+s.streak+' '+s.type+'</b> in a row';
+  tick();
+}
+function tick(){
+  const T=cfg.tm,now=Date.now()/1000,left=T-(now%T);
+  const secs=Math.ceil(left);
+  $('#secs').textContent=secs+'s';
+  $('#bar').style.width=((1-left/T)*100)+'%';
+  const s=stats();
+  const flagged=s.n>0&&s.streak>=cfg.sk;
+  const win=secs<=5;
+  const st=$('#status'),tm=$('#timer');
+  if(!s.n)return;
+  if(flagged&&win){st.className='status go';st.textContent='ENTRY WINDOW · '+s.streak+' '+s.type+' in a row · '+secs+'s left';tm.className='timer go';}
+  else if(flagged){st.className='status flag';st.textContent='Streak flagged ('+s.streak+' '+s.type+'). Wait for the window.';tm.className='timer';}
+  else{st.className='status';st.textContent='Waiting for a streak of '+cfg.sk+' or more…';tm.className='timer';}
+}
+$('#mk').onchange=e=>{cfg.mk=e.target.value;save();subscribe();};
+$('#tm').onchange=e=>{cfg.tm=+e.target.value;save();tick();};
+$('#sk').onchange=e=>{cfg.sk=+e.target.value;save();render();};
+$('#ct').onchange=e=>{cfg.ct=+e.target.value;save();render();};
+setInterval(tick,250);
+connect();render();
+</script>
+</body>
+</html>
