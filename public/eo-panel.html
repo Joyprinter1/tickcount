@@ -100,7 +100,7 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
     </div>
   </div>
   <div class="ind">
-    <div class="ir" id="r-don"><i></i><b>Donchian</b><span id="t-don">--</span></div>
+    <div class="ir" id="r-don"><i></i><b>Zone rule</b><span id="t-don">--</span></div>
     <div class="ir" id="r-mac"><i></i><b>MACD</b><span id="t-mac">--</span></div>
     <div class="sep"></div>
     <div class="ir" id="r-tim"><i></i><b>1 · Timer</b><span id="t-tim">--</span></div>
@@ -214,6 +214,9 @@ function draw(){
   g.closePath();g.fill();g.globalAlpha=1;
   g.strokeStyle=acc;g.lineWidth=1.2;
   [A.du,A.dl].forEach(arr=>{g.beginPath();for(let i=off;i<N;i++){const x=X(i),y=Y(arr[i]);i===off?g.moveTo(x,y):g.lineTo(x,y);}g.stroke();});
+  g.setLineDash([3,3]);g.strokeStyle=acc;g.globalAlpha=.55;g.beginPath();
+  for(let i=off;i<N;i++){const x=X(i),y=Y((A.du[i]+A.dl[i])/2);i===off?g.moveTo(x,y):g.lineTo(x,y);}
+  g.stroke();g.setLineDash([]);g.globalAlpha=1;
   // candles
   for(let i=off;i<N;i++){
     const c=cs[i],x=X(i),up=c.c>=c.o,colr=up?win:loss;
@@ -264,14 +267,24 @@ function render(){
   const N=A.cs.length;
   if(N<10){setRow('don',false,'Collecting candles…');setRow('mac',false,'Collecting candles…');}
   else{
-    const c=A.cs[N-1].c,u=A.du[N-1],l=A.dl[N-1],pos=u>l?(c-l)/(u-l):.5;
-    if(pos>=.85)setRow('don',true,'Near the upper line · your rule: '+wd('Even')+' (reversal)');
-    else if(pos<=.15)setRow('don',true,'Near the lower line · your rule: '+wd('Odd')+' (reversal)');
-    else setRow('don',false,'Middle of the channel ('+Math.round(pos*100)+'%)');
-    if(!A.ready)setRow('mac',false,'Needs more candles ('+N+'/35). Try a smaller candle.');
+    // Your rule uses the candle that just closed and where it sits in the channel.
+    A.zone='';
+    const m=N-2,lc=A.cs[m];
+    if(lc&&m>=9){
+      const u=A.du[m],l=A.dl[m],pos=u>l?(lc.c-l)/(u-l):.5,red=lc.c<lc.o,green=lc.c>lc.o;
+      const pct=Math.round(pos*100);
+      let place='',pick='';
+      if(pos>=.85){place='upper line';pick=red?'Odd':green?'Even':'';}
+      else if(pos<=.15){place='lower line';pick=red?'Odd':green?'Even':'';}
+      else if(pos>=.35&&pos<=.65){place='middle line';pick=red?'Even':green?'Odd':'';}
+      const col=red?'red':green?'green':'flat';
+      if(pick){A.zone=pick;setRow('don',true,'Last candle '+col+' near the '+place+' → '+wd(pick));}
+      else setRow('don',false,place?'Last candle flat near the '+place:'Between the lines ('+pct+'%). No rule here.');
+    }else setRow('don',false,'Collecting candles…');
+    if(!A.ready){A.macdStrong=null;setRow('mac',false,'Needs more candles ('+N+'/35). Try a smaller candle.');}
     else{
       const h=A.hist,last=h[N-1];let mean=0,k=Math.min(50,N);for(let i=N-k;i<N;i++)mean+=Math.abs(h[i]);mean/=k;
-      const strong=Math.abs(last)>=mean;
+      const strong=Math.abs(last)>=mean;A.macdStrong=strong;
       setRow('mac',strong,(strong?'Strong ':'Weak ')+(last>=0?'green (up)':'red (down)')+' candles');
     }
   }
@@ -302,6 +315,7 @@ function tick(){
   }
   setRow('ret',!!retType,ret);
   const act=[];
+  if(A.zone)act.push('Zone → '+A.zone.toUpperCase()+(A.macdStrong===false?' (MACD weak)':''));
   if(retType)act.push('Retest → '+retType.toUpperCase());
   if(two)act.push(s.streak+' '+s.type);
   const st=$('#status'),tm=$('#timer');
