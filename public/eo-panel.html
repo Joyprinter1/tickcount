@@ -96,7 +96,7 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
       <label class="mk">Market<select id="mk"></select></label>
       <label class="span2">Trade<select id="tp"><option value="eo">Even / Odd</option><option value="rf">Rise / Fall</option><option value="ou">Over / Under</option></select></label>
       <label class="span2" id="stylab">Rise/Fall style<select id="sty"><option value="trend">Trend following</option><option value="rev">Reversal</option></select></label>
-      <label>Candle<select id="tm"><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></label>
+      <label>Candle<select id="tm"><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option><option value="40">40 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></label>
       <label>Streak<select id="sk"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
       <label>Window<select id="wn"><option value="3">Last 3s</option><option value="5">Last 5s</option><option value="10">Last 10s</option><option value="15">Last 15s</option></select></label>
       <label>Count<select id="ct"><option value="20">Last 20</option><option value="50">Last 50</option><option value="100">Last 100</option></select></label>
@@ -135,7 +135,7 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
       <label>Max trades<input type="number" id="b-max" min="1" max="500" step="1"></label>
       <label class="ouf" hidden>Over digit<select id="b-over"></select></label>
       <label class="ouf" hidden>Under digit<select id="b-under"></select></label>
-      <label class="ouf span2" hidden>Entry digit (optional)<select id="b-entry"></select></label>
+      <label class="entf span2">Entry digit (optional)<select id="b-entry"></select></label>
       <label>Two same<select id="b-twomode"><option value="same">Same</option><option value="opposite">Opposite</option></select></label>
       <label class="chk span2 pt"><input type="checkbox" id="b-zone"> Trade the zone rule</label>
       <label class="chk span2 pt"><input type="checkbox" id="b-ret"> Trade the retest</label>
@@ -404,6 +404,7 @@ function tick(){
   if(act.length&&win){st.className='status go';st.textContent='ENTRY WINDOW · '+act.join(' · ')+' · '+secs+'s left';tm.className='timer go';}
   else if(act.length){st.className='status flag';st.textContent='Entry point showing: '+act.join(' · ')+'. Wait for the last '+cfg.wn+'s.';tm.className='timer';}
   else{st.className='status';st.textContent='Waiting for an entry point…';tm.className='timer';}
+  if(!rf&&!ou&&B.entry!=='any'&&act.length)st.textContent+=' · Entry digit '+B.entry+' (last digit '+digits[digits.length-1]+')';
   botStep(win,s,retType);
 }
 $('#mk').onchange=e=>{cfg.mk=e.target.value;save();subscribe();};
@@ -439,7 +440,7 @@ function bread(){
 }
 ['#b-over','#b-under','#b-entry','#b-stake','#b-mult','#b-steps','#b-ticks','#b-tp','#b-sl','#b-max','#b-twomode','#b-zone','#b-ret','#b-two','#b-demo'].forEach(id=>$(id).addEventListener('change',bread));
 const curStake=()=>Math.max(0.35,Math.round(B.stake*Math.pow(B.mult,S.streak)*100)/100);
-function bmode(){const rf=cfg.tp==='rf',ou=cfg.tp==='ou';document.querySelectorAll('#botbox .chk.pt').forEach(e=>{e.hidden=rf||ou;});$('#b-twomode').parentElement.hidden=rf||ou;document.querySelectorAll('#botbox .ouf').forEach(e=>{e.hidden=!ou;});$('#stylab').hidden=!rf;}
+function bmode(){const rf=cfg.tp==='rf',ou=cfg.tp==='ou';document.querySelectorAll('#botbox .chk.pt').forEach(e=>{e.hidden=rf||ou;});$('#b-twomode').parentElement.hidden=rf||ou;document.querySelectorAll('#botbox .ouf').forEach(e=>{e.hidden=!ou;});document.querySelectorAll('#botbox .entf').forEach(e=>{e.hidden=rf;});$('#stylab').hidden=!rf;}
 function bshow(){
   const sign=S.pnl>0?'+':'';
   $('#b-sum').textContent=S.on?'Running · P/L '+sign+S.pnl.toFixed(2):'Off';
@@ -493,7 +494,7 @@ function botStep(win,s,retType){
   if(B.two&&s.streak>=cfg.sk){picks.push(B.twomode==='same'?s.type:(s.type==='Even'?'Odd':'Even'));}
   }
   if(!picks.length)return;
-  if(cfg.tp==='ou'&&B.entry!=='any'&&digits[digits.length-1]!==+B.entry)return; // wait for the entry digit inside the window
+  if(cfg.tp!=='rf'&&B.entry!=='any'&&digits[digits.length-1]!==+B.entry)return; // wait for the entry digit inside the window
   S.fired=bucket;
   if(new Set(picks).size>1){S.msg='Entry points disagree ('+picks.join(' / ')+'). Skipped this candle.';bshow();return;}
   if(B.demo&&S.acct&&!S.acct.is_virtual){bstop('This is a real account. Bot stopped.');return;}
