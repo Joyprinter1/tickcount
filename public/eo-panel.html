@@ -72,6 +72,17 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
 .status{font-weight:700;font-size:12.5px;padding:7px 10px;border-radius:9px;background:var(--raise);color:var(--muted)}
 .status.flag{background:var(--odd-soft);color:var(--odd)}
 .status.go{background:var(--accent);color:var(--on-accent)}
+.bot .set{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bot input[type=number]{width:100%;font:600 12.5px system-ui,sans-serif;color:var(--fg);background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:5px 6px}
+.bot .chk{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--fg);flex-direction:row}
+.bot .span2{grid-column:span 2}.bot .span4{grid-column:1/-1}
+.bot .go{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+.bot button{font:700 13px system-ui,sans-serif;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:var(--accent);color:var(--on-accent)}
+.bot button.stop{background:var(--loss);color:#fff}
+.bot .bm{font-size:12px;color:var(--muted);min-width:0}
+.bot .bs{font-size:12px;font-weight:700}
+.bot .bs.up{color:var(--win)}.bot .bs.dn{color:var(--loss)}
+.bot .warn{grid-column:1/-1;font-size:11px;color:var(--muted);margin:0}
 .note{margin:0;font-size:11px;color:var(--muted)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#aaa;margin-right:4px;vertical-align:1px}
 .dot.live{background:var(--win)}
@@ -107,8 +118,28 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
     <div class="ir" id="r-two"><i></i><b>2 · Two same</b><span id="t-two">--</span></div>
     <div class="ir" id="r-ret"><i></i><b>3 · Retest</b><span id="t-ret">--</span></div>
   </div>
+  <details class="bot" id="botbox">
+    <summary>Auto-trade bot <span id="b-sum">Off</span></summary>
+    <div class="set">
+      <label>Stake<input type="number" id="b-stake" min="0.35" step="0.05"></label>
+      <label>After loss ×<input type="number" id="b-mult" min="1" max="5" step="0.1"></label>
+      <label>Max steps<input type="number" id="b-steps" min="0" max="10" step="1"></label>
+      <label>Ticks<input type="number" id="b-ticks" min="1" max="10" step="1"></label>
+      <label>Take profit<input type="number" id="b-tp" min="0" step="0.5"></label>
+      <label>Stop loss<input type="number" id="b-sl" min="0" step="0.5"></label>
+      <label>Max trades<input type="number" id="b-max" min="1" max="500" step="1"></label>
+      <label>Two same<select id="b-twomode"><option value="same">Same</option><option value="opposite">Opposite</option></select></label>
+      <label class="chk span2"><input type="checkbox" id="b-zone"> Trade the zone rule</label>
+      <label class="chk span2"><input type="checkbox" id="b-ret"> Trade the retest</label>
+      <label class="chk span2"><input type="checkbox" id="b-two"> Trade two same</label>
+      <label class="chk span2"><input type="checkbox" id="b-demo"> Demo account only</label>
+      <div class="go"><button type="button" id="b-go">Start bot</button><span class="bm" id="b-msg">Off. It places a trade in the entry window when your chosen entry points agree.</span></div>
+      <div class="bs span4" id="b-stats"></div>
+      <p class="warn">A loss doubles the stake (or whatever × you set), up to Max steps, then it goes back to the starting stake. Trades use the account you are logged in with. Your token is never shared with this panel.</p>
+    </div>
+  </details>
   <div class="status" id="status">Connecting…</div>
-  <p class="note"><span class="dot" id="dot"></span>Digits are random. Candles and indicators do not predict the next digit. This is a guide for timing only, so use a fixed stake and try it on Demo.</p>
+  <p class="note"><span class="dot" id="dot"></span>Digits are random. Candles and indicators do not predict the next digit. This is a guide for timing only, so keep stakes small and try it on Demo first.</p>
 </div>
 <script>
 const MARKETS=[
@@ -322,12 +353,91 @@ function tick(){
   if(act.length&&win){st.className='status go';st.textContent='ENTRY WINDOW · '+act.join(' · ')+' · '+secs+'s left';tm.className='timer go';}
   else if(act.length){st.className='status flag';st.textContent='Entry point showing: '+act.join(' · ')+'. Wait for the last '+cfg.wn+'s.';tm.className='timer';}
   else{st.className='status';st.textContent='Waiting for an entry point…';tm.className='timer';}
+  botStep(win,s,retType);
 }
 $('#mk').onchange=e=>{cfg.mk=e.target.value;save();subscribe();};
 $('#tm').onchange=e=>{cfg.tm=+e.target.value;save();render();};
 $('#wn').onchange=e=>{cfg.wn=+e.target.value;save();render();};
 $('#sk').onchange=e=>{cfg.sk=+e.target.value;save();render();};
 $('#ct').onchange=e=>{cfg.ct=+e.target.value;save();render();};
+
+/* ---------- auto-trade bot (trades through the site's own login; it never sees a token) ---------- */
+const BK='td.eo.bot';
+let B={stake:1,mult:2,steps:3,ticks:1,tp:0,sl:0,max:20,demo:true,zone:true,ret:true,two:false,twomode:'same'};
+try{Object.assign(B,JSON.parse(localStorage.getItem(BK)||'{}'));}catch(e){}
+const S={on:false,streak:0,trades:0,won:0,lost:0,pnl:0,busy:false,fired:-1,rid:0,cid:null,errs:0,acct:null,busyAt:0,msg:''};
+const bsave=()=>{try{localStorage.setItem(BK,JSON.stringify(B));}catch(e){}};
+const num=(id,lo,hi,def)=>{let v=parseFloat($(id).value);if(!isFinite(v))v=def;return Math.min(hi,Math.max(lo,v));};
+function bload(){
+  $('#b-stake').value=B.stake;$('#b-mult').value=B.mult;$('#b-steps').value=B.steps;$('#b-ticks').value=B.ticks;
+  $('#b-tp').value=B.tp;$('#b-sl').value=B.sl;$('#b-max').value=B.max;$('#b-twomode').value=B.twomode;
+  $('#b-zone').checked=!!B.zone;$('#b-ret').checked=!!B.ret;$('#b-two').checked=!!B.two;$('#b-demo').checked=!!B.demo;
+}
+function bread(){
+  B.stake=Math.round(num('#b-stake',0.35,1000,1)*100)/100;B.mult=num('#b-mult',1,5,2);B.steps=Math.round(num('#b-steps',0,10,3));
+  B.ticks=Math.round(num('#b-ticks',1,10,1));B.tp=num('#b-tp',0,100000,0);B.sl=num('#b-sl',0,100000,0);B.max=Math.round(num('#b-max',1,500,20));
+  B.twomode=$('#b-twomode').value;B.zone=$('#b-zone').checked;B.ret=$('#b-ret').checked;B.two=$('#b-two').checked;B.demo=$('#b-demo').checked;
+  bsave();bload();bshow();
+}
+['#b-stake','#b-mult','#b-steps','#b-ticks','#b-tp','#b-sl','#b-max','#b-twomode','#b-zone','#b-ret','#b-two','#b-demo'].forEach(id=>$(id).addEventListener('change',bread));
+const curStake=()=>Math.max(0.35,Math.round(B.stake*Math.pow(B.mult,S.streak)*100)/100);
+function bshow(){
+  const sign=S.pnl>0?'+':'';
+  $('#b-sum').textContent=S.on?'Running · P/L '+sign+S.pnl.toFixed(2):'Off';
+  $('#b-go').textContent=S.on?'Stop bot':'Start bot';$('#b-go').className=S.on?'stop':'';
+  $('#b-msg').textContent=S.msg||(S.on?'Running':'Off. It places a trade in the entry window when your chosen entry points agree.');
+  $('#b-stats').className='bs span4'+(S.pnl>0?' up':S.pnl<0?' dn':'');
+  $('#b-stats').textContent=S.trades?('Trades '+S.trades+' · Won '+S.won+' · Lost '+S.lost+' · P/L '+sign+S.pnl.toFixed(2)+' · Next stake '+curStake().toFixed(2)):'';
+}
+function bstop(why){S.on=false;S.busy=false;S.msg=why||'Stopped.';bshow();}
+function toParent(m){try{if(window.parent!==window)window.parent.postMessage(Object.assign({source:'td-eo-page'},m),location.origin);}catch(e){}}
+$('#b-go').addEventListener('click',()=>{
+  if(S.on){bstop('Stopped by you.');return;}
+  bread();
+  if(!(B.zone||B.ret||B.two)){S.msg='Tick at least one entry point to trade.';bshow();return;}
+  if(window.parent===window){S.msg='Open this on the Chart page of Joytrader to trade.';bshow();return;}
+  if(!S.acct||!S.acct.connected){S.msg='Log in to Joytrader first.';bshow();toParent({type:'ready'});return;}
+  if(B.demo&&!S.acct.is_virtual){S.msg='This is a real account. Switch to your Demo account, or untick "Demo account only".';bshow();return;}
+  S.on=true;S.streak=0;S.trades=0;S.won=0;S.lost=0;S.pnl=0;S.busy=false;S.fired=-1;S.errs=0;S.msg='Running on '+S.acct.loginid+(S.acct.is_virtual?' (Demo)':' (REAL)');bshow();
+});
+function settle(profit){
+  S.busy=false;S.cid=null;S.errs=0;S.trades++;S.pnl+=profit;
+  if(profit>0){S.won++;S.streak=0;}
+  else{S.lost++;S.streak++;if(S.streak>B.steps)S.streak=0;}
+  S.msg=(profit>0?'Won ':'Lost ')+Math.abs(profit).toFixed(2);
+  if(B.tp>0&&S.pnl>=B.tp)bstop('Take profit reached. Bot stopped.');
+  else if(B.sl>0&&S.pnl<=-B.sl)bstop('Stop loss reached. Bot stopped.');
+  else if(S.trades>=B.max)bstop('Max trades reached. Bot stopped.');
+  else bshow();
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.source!==window.parent)return;
+  const m=e.data;if(!m||m.source!=='td-eo')return;
+  if(m.type==='account'){S.acct=m.account;if(S.on&&B.demo&&m.account&&!m.account.is_virtual)bstop('Account changed to a real account. Bot stopped.');}
+  else if(m.type==='bought'){if(m.rid===S.rid)S.cid=Number(m.contract_id);}
+  else if(m.type==='buy-error'){if(m.rid===S.rid&&S.on){S.busy=false;S.errs++;S.msg='Trade not accepted: '+m.message;if(S.errs>=3)bstop('Stopped after 3 trade errors. Last: '+m.message);else bshow();}}
+  else if(m.type==='poc'){const c=m.contract;if(c&&S.on&&S.cid&&Number(c.contract_id)===S.cid&&c.is_sold)settle(Number(c.profit)||0);}
+});
+function botStep(win,s,retType){
+  if(!S.on)return;
+  if(S.busy){if(Date.now()-S.busyAt>90000){S.busy=false;S.msg='No result after 90s. Check your Transactions, then restart the bot.';bstop(S.msg);}return;}
+  if(!win)return;
+  const bucket=Math.floor(nowMs()/1000/cfg.tm);
+  if(S.fired===bucket)return;
+  const picks=[];
+  if(B.zone&&A.zone)picks.push(A.zone);
+  if(B.ret&&retType)picks.push(retType);
+  if(B.two&&s.streak>=cfg.sk){picks.push(B.twomode==='same'?s.type:(s.type==='Even'?'Odd':'Even'));}
+  if(!picks.length)return;
+  S.fired=bucket;
+  if(new Set(picks).size>1){S.msg='Entry points disagree ('+picks.join(' / ')+'). Skipped this candle.';bshow();return;}
+  if(B.demo&&S.acct&&!S.acct.is_virtual){bstop('This is a real account. Bot stopped.');return;}
+  const side=picks[0],stake=curStake();
+  S.rid++;S.busy=true;S.busyAt=Date.now();S.cid=null;
+  S.msg='Bought '+side+' for '+stake.toFixed(2)+'…';bshow();
+  toParent({type:'buy',requests:[{rid:S.rid,price:stake,parameters:{amount:stake,basis:'stake',contract_type:side==='Even'?'DIGITEVEN':'DIGITODD',duration:B.ticks,duration_unit:'t',underlying_symbol:cfg.mk}}]});
+}
+bload();bshow();toParent({type:'ready'});
 window.addEventListener('resize',()=>{draw();});
 setInterval(tick,250);setInterval(syncClock,120000);
 connect();render();
