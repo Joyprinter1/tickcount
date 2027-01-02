@@ -37,7 +37,7 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
 .set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
 .set label{display:flex;flex-direction:column;gap:2px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);min-width:0}
 .set select{width:100%;font:600 12.5px system-ui,sans-serif;color:var(--fg);background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:5px 6px}
-.set .mk{grid-column:1/-1}
+.set .mk{grid-column:1/-1}.set .span2{grid-column:span 2}
 .cv{width:100%;height:150px;display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .strip{display:flex;gap:3px;overflow:hidden;justify-content:flex-end;min-height:26px}
 .chip{flex:0 0 auto;width:22px;height:26px;border-radius:6px;display:grid;place-items:center;font:700 12px ui-monospace,Menlo,Consolas,monospace}
@@ -94,7 +94,9 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
     <summary>Settings <span id="sum"></span></summary>
     <div class="set">
       <label class="mk">Market<select id="mk"></select></label>
-      <label>Candle<select id="tm"><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></label>
+      <label class="span2">Trade<select id="tp"><option value="eo">Even / Odd</option><option value="rf">Rise / Fall</option><option value="ou">Over / Under</option></select></label>
+      <label class="span2" id="stylab">Rise/Fall style<select id="sty"><option value="trend">Trend following</option><option value="rev">Reversal</option></select></label>
+      <label>Candle<select id="tm"><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option><option value="40">40 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></label>
       <label>Streak<select id="sk"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
       <label>Window<select id="wn"><option value="3">Last 3s</option><option value="5">Last 5s</option><option value="10">Last 10s</option><option value="15">Last 15s</option></select></label>
       <label>Count<select id="ct"><option value="20">Last 20</option><option value="50">Last 50</option><option value="100">Last 100</option></select></label>
@@ -114,6 +116,9 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
     <div class="ir" id="r-don"><i></i><b>Zone rule</b><span id="t-don">--</span></div>
     <div class="ir" id="r-mac"><i></i><b>MACD</b><span id="t-mac">--</span></div>
     <div class="sep"></div>
+    <div class="ir" id="r-ou" hidden><i></i><b>Over/Under</b><span id="t-ou">--</span></div>
+    <div class="ir" id="r-rev" hidden><i></i><b>Reversal</b><span id="t-rev">--</span></div>
+    <div class="ir" id="r-rf" hidden><i></i><b>Rise/Fall</b><span id="t-rf">--</span></div>
     <div class="ir" id="r-tim"><i></i><b>1 · Timer</b><span id="t-tim">--</span></div>
     <div class="ir" id="r-two"><i></i><b>2 · Two same</b><span id="t-two">--</span></div>
     <div class="ir" id="r-ret"><i></i><b>3 · Retest</b><span id="t-ret">--</span></div>
@@ -128,18 +133,21 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
       <label>Take profit<input type="number" id="b-tp" min="0" step="0.5"></label>
       <label>Stop loss<input type="number" id="b-sl" min="0" step="0.5"></label>
       <label>Max trades<input type="number" id="b-max" min="1" max="500" step="1"></label>
+      <label class="ouf" hidden>Over digit<select id="b-over"></select></label>
+      <label class="ouf" hidden>Under digit<select id="b-under"></select></label>
+      <label class="entf span2">Entry digit (optional)<select id="b-entry"></select></label>
       <label>Two same<select id="b-twomode"><option value="same">Same</option><option value="opposite">Opposite</option></select></label>
-      <label class="chk span2"><input type="checkbox" id="b-zone"> Trade the zone rule</label>
-      <label class="chk span2"><input type="checkbox" id="b-ret"> Trade the retest</label>
-      <label class="chk span2"><input type="checkbox" id="b-two"> Trade two same</label>
+      <label class="chk span2 pt"><input type="checkbox" id="b-zone"> Trade the zone rule</label>
+      <label class="chk span2 pt"><input type="checkbox" id="b-ret"> Trade the retest</label>
+      <label class="chk span2 pt"><input type="checkbox" id="b-two"> Trade two same</label>
       <label class="chk span2"><input type="checkbox" id="b-demo"> Demo account only</label>
       <div class="go"><button type="button" id="b-go">Start bot</button><span class="bm" id="b-msg">Off. It places a trade in the entry window when your chosen entry points agree.</span></div>
       <div class="bs span4" id="b-stats"></div>
-      <p class="warn">A loss doubles the stake (or whatever × you set), up to Max steps, then it goes back to the starting stake. Trades use the account you are logged in with. Your token is never shared with this panel.</p>
+      <p class="warn">In Rise/Fall mode each trade lasts at least 5 ticks. A loss doubles the stake (or whatever × you set), up to Max steps, then it goes back to the starting stake. Trades use the account you are logged in with. Your token is never shared with this panel.</p>
     </div>
   </details>
   <div class="status" id="status">Connecting…</div>
-  <p class="note"><span class="dot" id="dot"></span>Digits are random. Candles and indicators do not predict the next digit. This is a guide for timing only, so keep stakes small and try it on Demo first.</p>
+  <p class="note"><span class="dot" id="dot"></span>Results are random. Candles and indicators do not predict the next tick or digit. This is a guide for timing only, so keep stakes small and try it on Demo first.</p>
 </div>
 <script>
 const MARKETS=[
@@ -151,12 +159,12 @@ const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws
 const $=s=>document.querySelector(s);
 const KEY='td.eo';
 const MAXT=6000;
-let cfg={mk:'1HZ100V',tm:20,sk:2,ct:50,wn:5};
+let cfg={mk:'1HZ100V',tm:20,sk:2,ct:50,wn:5,tp:'eo',sty:'trend'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
 $('#mk').innerHTML=MARKETS.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('');
 if(!MARKETS.some(m=>m[0]===cfg.mk))cfg.mk='1HZ100V';
-$('#mk').value=cfg.mk;$('#tm').value=String(cfg.tm);$('#sk').value=String(cfg.sk);$('#ct').value=String(cfg.ct);$('#wn').value=String(cfg.wn);
+$('#mk').value=cfg.mk;$('#tm').value=String(cfg.tm);$('#sk').value=String(cfg.sk);$('#ct').value=String(cfg.ct);$('#wn').value=String(cfg.wn);$('#tp').value=cfg.tp;$('#sty').value=cfg.sty;
 if(!$('#tm').value){cfg.tm=20;$('#tm').value='20';}
 
 let offset=0,t0=0;const nowMs=()=>Date.now()+offset;
@@ -281,10 +289,39 @@ function stats(){
 }
 const wd=(t)=>t==='Even'?'<b class="e">EVEN</b>':'<b class="o">ODD</b>';
 function setRow(id,on,html){$('#r-'+id).className='ir'+(on?' on':'');$('#t-'+id).innerHTML=html;}
+function ouCalc(){
+  A.ou='';A.ouWhy='';A.rev='';
+  const N=A.cs.length,m=N-2;
+  if(m<10){A.ouWhy='Collecting candles…';return;}
+  const c=A.cs[m].c,u=A.du[m],l=A.dl[m],mid=(u+l)/2,pos=u>l?(c-l)/(u-l):.5,pct=Math.round(pos*100);
+  if(c<mid){A.ou='Over';A.ouWhy='Below the middle line ('+pct+'% of the channel)';}
+  else if(c>mid){A.ou='Under';A.ouWhy='Above the middle line ('+pct+'% of the channel)';}
+  else A.ouWhy='On the middle line. No signal.';
+  if(A.ready){
+    const h=A.hist[m],hp=A.hist[m-1];
+    if(pos<=.15&&hp<=0&&h>hp)A.rev='At the lower line, MACD turning up';
+    else if(pos>=.85&&hp>=0&&h<hp)A.rev='At the upper line, MACD turning down';
+  }
+}
+function rfCalc(){
+  A.rf='';A.rfWhy='';
+  const N=A.cs.length,m=N-2;
+  if(!A.ready||m<2){A.rfWhy=N<35?'Needs more candles ('+N+'/35). Try a smaller candle.':'Collecting candles…';return;}
+  const c=A.cs[m].c,u=A.du[m],l=A.dl[m],mid=(u+l)/2,h=A.hist[m],hp=A.hist[m-1],pos=u>l?(c-l)/(u-l):.5;
+  if(cfg.sty==='trend'){
+    if(c>mid&&h>0&&h>hp){A.rf='Rise';A.rfWhy='Trend: above the middle line, MACD green and growing';}
+    else if(c<mid&&h<0&&h<hp){A.rf='Fall';A.rfWhy='Trend: below the middle line, MACD red and growing';}
+    else A.rfWhy='No trend signal: '+(c>mid?'above':'below')+' the middle line, MACD '+(h>=0?'green':'red')+(Math.abs(h)>Math.abs(hp)?' growing':' shrinking');
+  }else{
+    if(pos<=.15&&hp<=0&&h>hp){A.rf='Rise';A.rfWhy='Reversal: at the lower line, MACD turning up';}
+    else if(pos>=.85&&hp>=0&&h<hp){A.rf='Fall';A.rfWhy='Reversal: at the upper line, MACD turning down';}
+    else A.rfWhy='No reversal signal yet ('+Math.round(pos*100)+'% of the channel)';
+  }
+}
 function render(){
   $('#dot').className='dot'+(live&&digits.length?' live':'');
   const mkn=(MARKETS.find(m=>m[0]===cfg.mk)||[])[1]||cfg.mk;
-  $('#sum').textContent=mkn+' · '+$('#tm').selectedOptions[0].text+' · streak '+cfg.sk+' · last '+cfg.wn+'s';
+  $('#sum').textContent=mkn+' · '+(cfg.tp==='rf'?'Rise/Fall '+(cfg.sty==='trend'?'trend':'reversal'):cfg.tp==='ou'?'Over/Under':'Even/Odd')+' · '+$('#tm').selectedOptions[0].text+' · streak '+cfg.sk+' · last '+cfg.wn+'s';
   const strip=digits.slice(-Math.max(8,Math.floor(($('#strip').clientWidth||300)/25)));
   $('#strip').innerHTML=strip.map(d=>'<span class="chip '+(d%2?'o':'e')+'">'+d+'</span>').join('');
   const s=stats();
@@ -319,6 +356,7 @@ function render(){
       setRow('mac',strong,(strong?'Strong ':'Weak ')+(last>=0?'green (up)':'red (down)')+' candles');
     }
   }
+  rfCalc();ouCalc();
   tick();
 }
 function tick(){
@@ -345,14 +383,28 @@ function tick(){
     else ret='No retest pattern yet';
   }
   setRow('ret',!!retType,ret);
+  const rf=cfg.tp==='rf';
+  const ou=cfg.tp==='ou';
+  ['don','two','ret'].forEach(k=>{$('#r-'+k).hidden=rf||ou;});$('#r-rf').hidden=!rf;$('#r-ou').hidden=!ou;$('#r-rev').hidden=!ou;
+  if(rf)setRow('rf',!!A.rf,A.rf?'<b class="'+(A.rf==='Rise'?'e':'o')+'">'+A.rf.toUpperCase()+'</b> · '+A.rfWhy:(A.rfWhy||'Collecting candles…'));
+  if(ou){
+    const ed=B.entry==='any'?null:+B.entry,ld=digits[digits.length-1];
+    setRow('ou',!!A.ou,A.ou?'<b class="'+(A.ou==='Over'?'e':'o')+'">'+A.ou.toUpperCase()+' '+(A.ou==='Over'?B.over:B.under)+'</b> · '+A.ouWhy+(ed!==null?' · waiting for last digit '+ed+' (now '+ld+')':''):A.ouWhy);
+    setRow('rev',!!A.rev,A.rev?A.rev+' (extra signal only)':'No reversal at the outer lines');
+  }
   const act=[];
+  if(ou){if(A.ou)act.push(A.ou.toUpperCase()+' '+(A.ou==='Over'?B.over:B.under));if(A.rev)act.push('Reversal '+A.rev.charAt(0).toLowerCase()+A.rev.slice(1));}
+  else if(rf){if(A.rf)act.push(A.rf.toUpperCase()+' ('+(cfg.sty==='trend'?'trend':'reversal')+')');}
+  else{
   if(A.zone)act.push('Zone → '+A.zone.toUpperCase()+(A.macdStrong===false?' (MACD weak)':''));
   if(retType)act.push('Retest → '+retType.toUpperCase());
   if(two)act.push(s.streak+' '+s.type);
+  }
   const st=$('#status'),tm=$('#timer');
   if(act.length&&win){st.className='status go';st.textContent='ENTRY WINDOW · '+act.join(' · ')+' · '+secs+'s left';tm.className='timer go';}
   else if(act.length){st.className='status flag';st.textContent='Entry point showing: '+act.join(' · ')+'. Wait for the last '+cfg.wn+'s.';tm.className='timer';}
   else{st.className='status';st.textContent='Waiting for an entry point…';tm.className='timer';}
+  if(!rf&&!ou&&B.entry!=='any'&&act.length)st.textContent+=' · Entry digit '+B.entry+' (last digit '+digits[digits.length-1]+')';
   botStep(win,s,retType);
 }
 $('#mk').onchange=e=>{cfg.mk=e.target.value;save();subscribe();};
@@ -360,15 +412,21 @@ $('#tm').onchange=e=>{cfg.tm=+e.target.value;save();render();};
 $('#wn').onchange=e=>{cfg.wn=+e.target.value;save();render();};
 $('#sk').onchange=e=>{cfg.sk=+e.target.value;save();render();};
 $('#ct').onchange=e=>{cfg.ct=+e.target.value;save();render();};
+$('#tp').onchange=e=>{cfg.tp=e.target.value;save();if(S.on)bstop('Trade type changed. Bot stopped.');bmode();render();};
+$('#sty').onchange=e=>{cfg.sty=e.target.value;save();if(S.on)bstop('Style changed. Bot stopped.');render();};
 
 /* ---------- auto-trade bot (trades through the site's own login; it never sees a token) ---------- */
 const BK='td.eo.bot';
-let B={stake:1,mult:2,steps:3,ticks:1,tp:0,sl:0,max:20,demo:true,zone:true,ret:true,two:false,twomode:'same'};
+let B={stake:1,mult:2,steps:3,ticks:1,tp:0,sl:0,max:20,demo:true,zone:true,ret:true,two:false,twomode:'same',over:2,under:7,entry:'any'};
 try{Object.assign(B,JSON.parse(localStorage.getItem(BK)||'{}'));}catch(e){}
 const S={on:false,streak:0,trades:0,won:0,lost:0,pnl:0,busy:false,fired:-1,rid:0,cid:null,errs:0,acct:null,busyAt:0,msg:''};
 const bsave=()=>{try{localStorage.setItem(BK,JSON.stringify(B));}catch(e){}};
 const num=(id,lo,hi,def)=>{let v=parseFloat($(id).value);if(!isFinite(v))v=def;return Math.min(hi,Math.max(lo,v));};
+$('#b-over').innerHTML=[0,1,2,3,4,5,6,7,8].map(d=>'<option value="'+d+'">Over '+d+'</option>').join('');
+$('#b-under').innerHTML=[1,2,3,4,5,6,7,8,9].map(d=>'<option value="'+d+'">Under '+d+'</option>').join('');
+$('#b-entry').innerHTML='<option value="any">Any digit</option>'+[0,1,2,3,4,5,6,7,8,9].map(d=>'<option value="'+d+'">Wait for '+d+'</option>').join('');
 function bload(){
+  $('#b-over').value=B.over;$('#b-under').value=B.under;$('#b-entry').value=String(B.entry);
   $('#b-stake').value=B.stake;$('#b-mult').value=B.mult;$('#b-steps').value=B.steps;$('#b-ticks').value=B.ticks;
   $('#b-tp').value=B.tp;$('#b-sl').value=B.sl;$('#b-max').value=B.max;$('#b-twomode').value=B.twomode;
   $('#b-zone').checked=!!B.zone;$('#b-ret').checked=!!B.ret;$('#b-two').checked=!!B.two;$('#b-demo').checked=!!B.demo;
@@ -376,11 +434,13 @@ function bload(){
 function bread(){
   B.stake=Math.round(num('#b-stake',0.35,1000,1)*100)/100;B.mult=num('#b-mult',1,5,2);B.steps=Math.round(num('#b-steps',0,10,3));
   B.ticks=Math.round(num('#b-ticks',1,10,1));B.tp=num('#b-tp',0,100000,0);B.sl=num('#b-sl',0,100000,0);B.max=Math.round(num('#b-max',1,500,20));
+  B.over=+$('#b-over').value;B.under=+$('#b-under').value;B.entry=$('#b-entry').value;
   B.twomode=$('#b-twomode').value;B.zone=$('#b-zone').checked;B.ret=$('#b-ret').checked;B.two=$('#b-two').checked;B.demo=$('#b-demo').checked;
   bsave();bload();bshow();
 }
-['#b-stake','#b-mult','#b-steps','#b-ticks','#b-tp','#b-sl','#b-max','#b-twomode','#b-zone','#b-ret','#b-two','#b-demo'].forEach(id=>$(id).addEventListener('change',bread));
+['#b-over','#b-under','#b-entry','#b-stake','#b-mult','#b-steps','#b-ticks','#b-tp','#b-sl','#b-max','#b-twomode','#b-zone','#b-ret','#b-two','#b-demo'].forEach(id=>$(id).addEventListener('change',bread));
 const curStake=()=>Math.max(0.35,Math.round(B.stake*Math.pow(B.mult,S.streak)*100)/100);
+function bmode(){const rf=cfg.tp==='rf',ou=cfg.tp==='ou';document.querySelectorAll('#botbox .chk.pt').forEach(e=>{e.hidden=rf||ou;});$('#b-twomode').parentElement.hidden=rf||ou;document.querySelectorAll('#botbox .ouf').forEach(e=>{e.hidden=!ou;});document.querySelectorAll('#botbox .entf').forEach(e=>{e.hidden=rf;});$('#stylab').hidden=!rf;}
 function bshow(){
   const sign=S.pnl>0?'+':'';
   $('#b-sum').textContent=S.on?'Running · P/L '+sign+S.pnl.toFixed(2):'Off';
@@ -394,7 +454,7 @@ function toParent(m){try{if(window.parent!==window)window.parent.postMessage(Obj
 $('#b-go').addEventListener('click',()=>{
   if(S.on){bstop('Stopped by you.');return;}
   bread();
-  if(!(B.zone||B.ret||B.two)){S.msg='Tick at least one entry point to trade.';bshow();return;}
+  if(cfg.tp==='eo'&&!(B.zone||B.ret||B.two)){S.msg='Tick at least one entry point to trade.';bshow();return;}
   if(window.parent===window){S.msg='Open this on the Chart page of Joytrader to trade.';bshow();return;}
   if(!S.acct||!S.acct.connected){S.msg='Log in to Joytrader first.';bshow();toParent({type:'ready'});return;}
   if(B.demo&&!S.acct.is_virtual){S.msg='This is a real account. Switch to your Demo account, or untick "Demo account only".';bshow();return;}
@@ -402,6 +462,7 @@ $('#b-go').addEventListener('click',()=>{
 });
 function settle(profit){
   S.busy=false;S.cid=null;S.errs=0;S.trades++;S.pnl+=profit;
+  if(profit===0){S.msg='Tie: stake returned';if(S.on)bshow();return;}
   if(profit>0){S.won++;S.streak=0;}
   else{S.lost++;S.streak++;if(S.streak>B.steps)S.streak=0;}
   S.msg=(profit>0?'Won ':'Lost ')+Math.abs(profit).toFixed(2);
@@ -425,19 +486,27 @@ function botStep(win,s,retType){
   const bucket=Math.floor(nowMs()/1000/cfg.tm);
   if(S.fired===bucket)return;
   const picks=[];
+  if(cfg.tp==='ou'){if(A.ou)picks.push(A.ou);}
+  else if(cfg.tp==='rf'){if(A.rf)picks.push(A.rf);}
+  else{
   if(B.zone&&A.zone)picks.push(A.zone);
   if(B.ret&&retType)picks.push(retType);
   if(B.two&&s.streak>=cfg.sk){picks.push(B.twomode==='same'?s.type:(s.type==='Even'?'Odd':'Even'));}
+  }
   if(!picks.length)return;
+  if(cfg.tp!=='rf'&&B.entry!=='any'&&digits[digits.length-1]!==+B.entry)return; // wait for the entry digit inside the window
   S.fired=bucket;
   if(new Set(picks).size>1){S.msg='Entry points disagree ('+picks.join(' / ')+'). Skipped this candle.';bshow();return;}
   if(B.demo&&S.acct&&!S.acct.is_virtual){bstop('This is a real account. Bot stopped.');return;}
   const side=picks[0],stake=curStake();
   S.rid++;S.busy=true;S.busyAt=Date.now();S.cid=null;
-  S.msg='Bought '+side+' for '+stake.toFixed(2)+'…';bshow();
-  toParent({type:'buy',requests:[{rid:S.rid,price:stake,parameters:{amount:stake,basis:'stake',contract_type:side==='Even'?'DIGITEVEN':'DIGITODD',duration:B.ticks,duration_unit:'t',underlying_symbol:cfg.mk}}]});
+  S.msg='Bought '+side+(side==='Over'?' '+B.over:side==='Under'?' '+B.under:'')+' for '+stake.toFixed(2)+'…';bshow();
+  const par={amount:stake,basis:'stake',contract_type:side==='Rise'?'CALL':side==='Fall'?'PUT':side==='Over'?'DIGITOVER':side==='Under'?'DIGITUNDER':side==='Even'?'DIGITEVEN':'DIGITODD',duration:cfg.tp==='rf'?Math.max(5,B.ticks):B.ticks,duration_unit:'t',underlying_symbol:cfg.mk};
+  if(side==='Over')par.barrier=String(B.over);
+  if(side==='Under')par.barrier=String(B.under);
+  toParent({type:'buy',requests:[{rid:S.rid,price:stake,parameters:par}]});
 }
-bload();bshow();toParent({type:'ready'});
+bload();bmode();bshow();toParent({type:'ready'});
 window.addEventListener('resize',()=>{draw();});
 setInterval(tick,250);setInterval(syncClock,120000);
 connect();render();
