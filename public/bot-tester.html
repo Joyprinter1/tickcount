@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script src="/theme.js"></script>
+<title>Bot tester</title>
+<style>
+/* Layout concept: one-column phone page. Pick a rule, run it on the last ticks, read the honest numbers. */
+:root{
+  --bg:#EDF0F3; --surface:#FFFFFF; --raise:#F2F5F8; --line:#D9DFE6;
+  --fg:#101C26; --muted:#5B6977; --accent:#F0B03A; --on-accent:#1B1303;
+  --win:#10915E; --win-soft:#DDF3EA; --loss:#D03A50; --loss-soft:#FBE3E7; --blue:#2F6FD0;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1117; --surface:#131B23; --raise:#1A242E; --line:#26323E;
+    --fg:#E7EDF2; --muted:#8997A6; --accent:#F2B544; --on-accent:#1A1303;
+    --win:#37C98B; --win-soft:#12372B; --loss:#F26A7E; --loss-soft:#3B1A22; --blue:#6AA3F5;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B1117; --surface:#131B23; --raise:#1A242E; --line:#26323E;
+  --fg:#E7EDF2; --muted:#8997A6; --accent:#F2B544; --on-accent:#1A1303;
+  --win:#37C98B; --win-soft:#12372B; --loss:#F26A7E; --loss-soft:#3B1A22; --blue:#6AA3F5;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:720px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-left,0px)) 28px max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+a.back{color:var(--muted);text-decoration:none;font-weight:600;font-size:13px}
+h1{margin:0;font-size:20px}
+.lead{margin:0;color:var(--muted);font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);min-width:0}
+select,input{width:100%;font:600 13px system-ui,sans-serif;color:var(--fg);background:var(--raise);border:1px solid var(--line);border-radius:9px;padding:7px 8px}
+.full{grid-column:1/-1}
+details summary{cursor:pointer;font-weight:700;font-size:13px;padding:2px 0}
+button.run{width:100%;font:800 15px system-ui,sans-serif;border:0;border-radius:11px;padding:12px;background:var(--accent);color:var(--on-accent);cursor:pointer}
+button.run:disabled{opacity:.6}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tile{background:var(--raise);border-radius:11px;padding:9px 10px}
+.tile small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.tile b{display:block;font:800 19px/1.2 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.tile b.up{color:var(--win)}.tile b.dn{color:var(--loss)}
+.verdict{border-radius:11px;padding:10px 12px;font-weight:600;font-size:13px;background:var(--raise)}
+.verdict.up{background:var(--win-soft)}.verdict.dn{background:var(--loss-soft)}
+canvas{width:100%;height:120px;display:block;background:var(--raise);border-radius:11px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td.up{color:var(--win);font-weight:700}td.dn{color:var(--loss);font-weight:700}
+.note{font-size:12px;color:var(--muted);margin:0}
+.msg{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/analysis.html">← Analysis tool</a>
+  <h1>Bot tester</h1>
+  <p class="lead">Replays a bot's rule on the latest ticks of a market and shows the real win rate, the win rate you need to break even, and the profit or loss. It uses only public price data and never touches your account.</p>
+
+  <div class="card">
+    <div class="grid">
+      <label class="full">Bot rule<select id="preset">
+        <option value="a">Over 1, recovery Over 4</option>
+        <option value="b">Over 2, recovery Over 4</option>
+        <option value="c">Over 1 / Under 8, recovery Over 4 / Under 5 (80%)</option>
+        <option value="d">Over 2 / Under 7, recovery Over 4 / Under 5 (80%)</option>
+        <option value="x">Custom</option>
+      </select></label>
+      <label class="full">Market<select id="mk"></select></label>
+      <label>Stake<input id="stake" type="number" min="0.35" step="0.05" value="1"></label>
+      <label>After loss ×<input id="mart" type="number" min="0" step="0.1" value="2"></label>
+      <label>Start balance<input id="bal" type="number" min="1" step="1" value="100"></label>
+    </div>
+    <details style="margin-top:10px">
+      <summary>Rule details and payouts</summary>
+      <div class="grid" style="margin-top:8px">
+        <label>Over (first)<input id="o1" type="number" min="0" max="8" placeholder="off"></label>
+        <label>Under (first)<input id="u1" type="number" min="1" max="9" placeholder="off"></label>
+        <label>Over (recovery)<input id="o2" type="number" min="0" max="8" placeholder="off"></label>
+        <label>Under (recovery)<input id="u2" type="number" min="1" max="9" placeholder="off"></label>
+        <label>Digits to analyse<input id="win" type="number" min="5" max="100" value="15"></label>
+        <label>Min signal %<input id="minp" type="number" min="0" max="100" value="0"></label>
+        <label>Take profit<input id="tp" type="number" min="0" value="100"></label>
+        <label>Stop loss<input id="sl" type="number" min="0" value="0"></label>
+      </div>
+      <p class="note" style="margin:10px 0 6px">Profit on a 1 dollar stake when the trade wins. Over 1 and Over 2 are the figures you gave me. The others are my estimates, so check them on Deriv and change them here.</p>
+      <div class="grid" id="pay"></div>
+    </details>
+    <button class="run" id="run" style="margin-top:12px">Run test</button>
+    <p class="msg" id="msg" style="margin:8px 0 0"></p>
+  </div>
+
+  <div id="out" hidden>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="verdict" id="verdict"></div>
+      <div class="tiles" id="tiles"></div>
+      <canvas id="cv" aria-label="Balance over the test"></canvas>
+      <p class="note" id="cmp"></p>
+    </div>
+    <div class="card" id="tcard" hidden style="margin-top:12px">
+      <b style="font-size:13px">Every market</b>
+      <div class="tw"><table id="tbl"></table></div>
+    </div>
+  </div>
+  <p class="note">A test on past ticks is history, not a promise. Random data can look good in one stretch and bad in the next, so run several markets and trust only a clear pattern. Payouts and the bot's timing in a real Deriv Bot can differ a little.</p>
+</div>
+<script>
+const MARKETS=[['R_10','Volatility 10'],['R_25','Volatility 25'],['R_50','Volatility 50'],['R_75','Volatility 75'],['R_100','Volatility 100'],
+['1HZ10V','Volatility 10 (1s)'],['1HZ15V','Volatility 15 (1s)'],['1HZ25V','Volatility 25 (1s)'],['1HZ30V','Volatility 30 (1s)'],['1HZ50V','Volatility 50 (1s)'],['1HZ75V','Volatility 75 (1s)'],['1HZ90V','Volatility 90 (1s)'],['1HZ100V','Volatility 100 (1s)']];
+const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws.com/websockets/v3?app_id=1089'];
+const $=s=>document.querySelector(s);
+$('#mk').innerHTML='<option value="ALL">All 13 markets</option>'+MARKETS.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('');
+$('#mk').value='1HZ100V';
+const PRESET={
+  a:{o1:1,u1:'',o2:4,u2:'',minp:0},
+  b:{o1:2,u1:'',o2:4,u2:'',minp:0},
+  c:{o1:1,u1:8,o2:4,u2:5,minp:80},
+  d:{o1:2,u1:7,o2:4,u2:5,minp:80}
+};
+const GIVEN={'O1':0.20,'O2':0.38}; // the payouts Joyce reads on Deriv for a 1 dollar stake
+const MARGIN=0.035;
+function estProfit(side,bar){ // side 0 = Over, 1 = Under
+  const p=side===0?(9-bar)/10:bar/10;
+  return Math.max(0.01,(1/p)*(1-MARGIN)-1);
+}
+let payVals={};
+function val(id){const v=$(id).value;return v===''?null:+v;}
+function applyPreset(){
+  const p=PRESET[$('#preset').value];if(!p)return;
+  $('#o1').value=p.o1;$('#u1').value=p.u1;$('#o2').value=p.o2;$('#u2').value=p.u2;$('#minp').value=p.minp;
+  buildPay();
+}
+function buildPay(){
+  const keys=[];
+  [['O',val('#o1')],['U',val('#u1')],['O',val('#o2')],['U',val('#u2')]].forEach(([s,b])=>{if(b!==null&&!keys.some(k=>k[0]===s&&k[1]===b))keys.push([s,b]);});
+  $('#pay').innerHTML=keys.map(([s,b])=>{
+    const id=s+b;const def=GIVEN[id]!==undefined?GIVEN[id]:Math.round(estProfit(s==='O'?0:1,b)*100)/100;
+    const cur=payVals[id]!==undefined?payVals[id]:def;
+    return '<label>'+(s==='O'?'Over ':'Under ')+b+(GIVEN[id]!==undefined?' (yours)':' (est.)')+'<input data-p="'+id+'" type="number" min="0.01" step="0.01" value="'+cur+'"></label>';
+  }).join('');
+  $('#pay').querySelectorAll('input').forEach(i=>i.addEventListener('change',()=>{payVals[i.dataset.p]=+i.value;}));
+}
+$('#preset').addEventListener('change',applyPreset);
+['#o1','#u1','#o2','#u2'].forEach(i=>$(i).addEventListener('change',()=>{$('#preset').value='x';buildPay();}));
+applyPreset();
+
+function cfgNow(){
+  const c={o1:val('#o1'),u1:val('#u1'),o2:val('#o2'),u2:val('#u2'),win:val('#win')||15,minp:val('#minp')||0,
+    stake:val('#stake')||1,mart:val('#mart')===null?2:val('#mart'),bal:val('#bal')||100,tp:val('#tp')||0,sl:val('#sl')||0,pay:{}};
+  $('#pay').querySelectorAll('input').forEach(i=>{c.pay[i.dataset.p]=+i.value;});
+  return c;
+}
+function profitFor(c,side,bar){
+  const id=(side===0?'O':'U')+bar;
+  if(c.pay[id]!==undefined&&c.pay[id]>0)return c.pay[id];
+  return GIVEN[id]!==undefined?GIVEN[id]:estProfit(side,bar);
+}
+/* The same rule the Deriv Bot XML follows: analyse the last N digits, need a % of them past the barrier, pick the side with the bigger gap,
+   after a loss go to the recovery barriers and raise the stake, after a win go back. Each trade is 1 tick long. */
+function sim(d,c,filter){
+  const n=d.length;let mode=0,stake=c.stake,side=0,pnl=0,trades=0,wins=0,cur=0,maxL=0,maxStake=stake,peak=0,dd=0,blown=false,stopped='';
+  let m0t=0,m0w=0,be0=0;const curve=[0];
+  const analyse=j=>{
+    const o=mode===0?c.o1:c.o2,u=mode===0?c.u1:c.u2;
+    let nO=o===null?null:90-10*o,nU=u===null?null:10*u;
+    if(mode===0){if(nO!==null&&nO<c.minp)nO=c.minp;if(nU!==null&&nU<c.minp)nU=c.minp;}
+    let oc=0,uc=0;for(let k=j-c.win+1;k<=j;k++){const x=d[k];if(o!==null&&x>o)oc++;if(u!==null&&x<u)uc++;}
+    const gO=o===null?-Infinity:Math.round(oc*100/c.win)-nO,gU=u===null?-Infinity:Math.round(uc*100/c.win)-nU;
+    return {o,u,gO,gU};
+  };
+  let g=analyse(c.win-1);side=g.gO>=g.gU?0:1;
+  let j=c.win-1;
+  while(j+1<n){
+    g=analyse(j);
+    const ok=!filter||(side===0?g.gO>=0:g.gU>=0);
+    if(!ok||(side===0?g.o===null:g.u===null)){j++;continue;}
+    if(c.bal+pnl<stake){blown=true;break;}
+    const bar=side===0?g.o:g.u,x=d[j+1],win=side===0?x>bar:x<bar;
+    const pr=profitFor(c,side,bar);
+    pnl+=win?stake*pr:-stake;trades++;
+    if(mode===0){m0t++;be0+=1/(1+pr);if(win)m0w++;}
+    if(win){wins++;cur=0;mode=0;stake=c.stake;}
+    else{cur++;if(cur>maxL)maxL=cur;mode=1;if(c.mart>0)stake=Math.round(stake*c.mart*100)/100;if(stake<0.35)stake=0.35;}
+    if(stake>maxStake)maxStake=stake;
+    curve.push(pnl);if(pnl>peak)peak=pnl;if(peak-pnl>dd)dd=peak-pnl;
+    g=analyse(j+1);side=g.gO>=g.gU?0:1;
+    j+=2;
+    if(c.tp>0&&pnl>=c.tp){stopped='Take profit reached';break;}
+    if(c.sl>0&&pnl<=-c.sl){stopped='Stop loss reached';break;}
+  }
+  return {trades,wins,pnl,maxL,maxStake,dd,blown,stopped,curve,m0t,m0w,be0:m0t?be0/m0t:0,ticks:n};
+}
+
+function getTicks(ws,sym,req){
+  return new Promise((res,rej)=>{
+    const t=setTimeout(()=>rej(new Error('No answer for '+sym)),20000);
+    const h=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}
+      if(m.req_id!==req)return;ws.removeEventListener('message',h);clearTimeout(t);
+      if(m.error){rej(new Error(m.error.message));return;}
+      const pip=m.pip_size!=null?m.pip_size:2;
+      res((m.history.prices||[]).map(p=>{const s=Number(p).toFixed(pip);return +s[s.length-1];}));};
+    ws.addEventListener('message',h);
+    ws.send(JSON.stringify({ticks_history:sym,count:5000,end:'latest',style:'ticks',req_id:req}));
+  });
+}
+function openWs(){
+  return new Promise((res,rej)=>{
+    let i=0;
+    const next=()=>{
+      if(i>=EP.length){rej(new Error('Could not reach Deriv. Check your internet and try again.'));return;}
+      let w;try{w=new WebSocket(EP[i++]);}catch(e){next();return;}
+      const t=setTimeout(()=>{try{w.close();}catch(e){}next();},8000);
+      w.onopen=()=>{clearTimeout(t);res(w);};w.onerror=()=>{clearTimeout(t);next();};
+    };next();
+  });
+}
+const f1=(v,dp=2)=>(v>0?'+':'')+v.toFixed(dp);
+const pct=v=>(v*100).toFixed(1)+'%';
+function drawCurve(curve){
+  const cv=$('#cv'),W=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  if(curve.length<2)return;
+  const st=getComputedStyle(document.documentElement),col=n=>st.getPropertyValue(n).trim();
+  let lo=Math.min(0,...curve),hi=Math.max(0,...curve);if(hi===lo){hi=lo+1;}
+  const X=i=>6+(W-12)*i/(curve.length-1),Y=v=>8+(H-16)*(hi-v)/(hi-lo);
+  g.strokeStyle=col('--line');g.lineWidth=1;g.beginPath();g.moveTo(0,Y(0));g.lineTo(W,Y(0));g.stroke();
+  const last=curve[curve.length-1];g.strokeStyle=last>=0?col('--win'):col('--loss');g.lineWidth=2;g.beginPath();
+  const step=Math.max(1,Math.floor(curve.length/400));
+  curve.forEach((v,i)=>{if(i%step&&i!==curve.length-1)return;i===0?g.moveTo(X(i),Y(v)):g.lineTo(X(i),Y(v));});g.stroke();
+}
+let lastCurve=[];
+window.addEventListener('resize',()=>{if(lastCurve.length)drawCurve(lastCurve);});
+function showOne(r,rf,label){
+  $('#out').hidden=false;
+  const up=r.pnl>0;
+  const wr=r.trades?r.wins/r.trades:0;
+  $('#verdict').className='verdict '+(up?'up':r.pnl<0?'dn':'');
+  $('#verdict').textContent=(r.trades?(label+': '+f1(r.pnl)+' on '+r.trades+' trades'+(r.blown?'. The balance ran out.':r.stopped?'. '+r.stopped+'.':'.')):label+': the rule never traded in these ticks.');
+  const mk=[['Trades',r.trades],['Wins',r.wins+' ('+pct(wr)+')'],
+    ['First-trade win rate',r.m0t?pct(r.m0w/r.m0t):'-'],['Needed to break even',r.m0t?pct(r.be0):'-'],
+    ['Profit / loss',f1(r.pnl)],['Worst losing streak',r.maxL],['Biggest stake',r.maxStake.toFixed(2)],['Deepest drop',r.dd.toFixed(2)]];
+  $('#tiles').innerHTML=mk.map(([k,v])=>'<div class="tile"><small>'+k+'</small><b'+(k==='Profit / loss'?' class="'+(r.pnl>0?'up':r.pnl<0?'dn':'')+'"':'')+'>'+v+'</b></div>').join('');
+  lastCurve=r.curve;requestAnimationFrame(()=>drawCurve(r.curve));
+  $('#cmp').textContent=rf?('Same rule with no signal wait (trades on every tick): '+f1(rf.pnl)+' on '+rf.trades+' trades, win rate '+pct(rf.trades?rf.wins/rf.trades:0)+'. If that is close to the result above, the analysis is not adding anything.'):'';
+}
+$('#run').addEventListener('click',async()=>{
+  const btn=$('#run');btn.disabled=true;$('#msg').textContent='Getting the latest ticks…';$('#tcard').hidden=true;
+  try{
+    const c=cfgNow();
+    if(c.o1===null&&c.u1===null)throw new Error('Set at least one first-trade barrier (Over or Under).');
+    const ws=await openWs();let req=1;
+    const sel=$('#mk').value,list=sel==='ALL'?MARKETS:MARKETS.filter(m=>m[0]===sel);
+    const rows=[];
+    for(const [sym,name] of list){
+      $('#msg').textContent='Testing '+name+'…';
+      const d=await getTicks(ws,sym,req++);
+      if(d.length<c.win+5)throw new Error('Not enough ticks for '+name);
+      rows.push({sym,name,r:sim(d,c,true),rf:sim(d,c,false)});
+    }
+    try{ws.close();}catch(e){}
+    if(rows.length===1){showOne(rows[0].r,rows[0].rf,rows[0].name);}
+    else{
+      const tot=rows.reduce((a,x)=>({t:a.t+x.r.trades,w:a.w+x.r.wins,p:a.p+x.r.pnl}),{t:0,w:0,p:0});
+      const worst=rows.reduce((a,x)=>x.r.maxL>a?x.r.maxL:a,0);
+      const good=rows.filter(x=>x.r.pnl>0).length;
+      $('#out').hidden=false;
+      $('#verdict').className='verdict '+(tot.p>0?'up':tot.p<0?'dn':'');
+      $('#verdict').textContent='All markets together: '+f1(tot.p)+' on '+tot.t+' trades. '+good+' of '+rows.length+' markets ended in profit.';
+      $('#tiles').innerHTML=[['Trades',tot.t],['Win rate (all trades)',tot.t?pct(tot.w/tot.t):'-'],['Profit / loss',f1(tot.p)],['Worst losing streak',worst]].map(([k,v])=>'<div class="tile"><small>'+k+'</small><b'+(k==='Profit / loss'?' class="'+(tot.p>0?'up':tot.p<0?'dn':'')+'"':'')+'>'+v+'</b></div>').join('');
+      lastCurve=[];const cv=$('#cv').getContext('2d');cv.clearRect(0,0,9999,9999);$('#cmp').textContent='Each market was tested on its own last 5,000 ticks. Compare the no-signal column with the rule column: if they are close, the analysis is not adding anything.';
+      $('#tcard').hidden=false;
+      $('#tbl').innerHTML='<tr><th>Market</th><th>Trades</th><th>First-trade win rate</th><th>Need</th><th>P/L</th><th>No-signal P/L</th><th>Worst streak</th></tr>'+
+        rows.map(x=>'<tr><td>'+x.name+'</td><td>'+x.r.trades+'</td><td>'+(x.r.m0t?pct(x.r.m0w/x.r.m0t):'-')+'</td><td>'+(x.r.m0t?pct(x.r.be0):'-')+'</td><td class="'+(x.r.pnl>0?'up':x.r.pnl<0?'dn':'')+'">'+f1(x.r.pnl)+'</td><td class="'+(x.rf.pnl>0?'up':x.rf.pnl<0?'dn':'')+'">'+f1(x.rf.pnl)+'</td><td>'+x.r.maxL+'</td></tr>').join('');
+    }
+    $('#msg').textContent='Done. Tested on the latest 5,000 ticks'+(rows.length>1?' of each market.':' of '+rows[0].name+'.');
+  }catch(e){$('#msg').textContent=e.message||'Something went wrong.';}
+  btn.disabled=false;
+});
+</script>
+</body>
+</html>
