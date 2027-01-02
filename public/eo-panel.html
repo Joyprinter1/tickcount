@@ -96,16 +96,17 @@ summary span{color:var(--muted);font-weight:500;overflow:hidden;text-overflow:el
       <label class="mk">Market<select id="mk"></select></label>
       <label class="span2">Trade<select id="tp"><option value="eo">Even / Odd</option><option value="rf">Rise / Fall</option><option value="ou">Over / Under</option></select></label>
       <label class="span2" id="stylab">Rise/Fall style<select id="sty"><option value="trend">Trend following</option><option value="rev">Reversal</option></select></label>
+      <label class="span2">Entry at<select id="at"><option value="end">End of the candle</option><option value="10">Second 10</option><option value="20">Second 20</option><option value="30">Second 30</option><option value="40">Second 40</option><option value="50">Second 50</option><option value="60">Second 60</option><option value="90">Second 90</option><option value="120">Second 120</option></select></label>
       <label>Candle<select id="tm"><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option><option value="40">40 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></label>
       <label>Streak<select id="sk"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
-      <label>Window<select id="wn"><option value="3">Last 3s</option><option value="5">Last 5s</option><option value="10">Last 10s</option><option value="15">Last 15s</option></select></label>
+      <label>Window<select id="wn"><option value="3">3 sec</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option></select></label>
       <label>Count<select id="ct"><option value="20">Last 20</option><option value="50">Last 50</option><option value="100">Last 100</option></select></label>
     </div>
   </details>
   <canvas class="cv" id="cv" aria-label="Candles with Donchian channel and MACD"></canvas>
   <div class="strip" id="strip" aria-label="Latest digits"></div>
   <div class="row">
-    <div class="timer" id="timer"><small>Candle closes in</small><b id="secs">--</b><div class="bar"><i id="bar"></i></div></div>
+    <div class="timer" id="timer"><small id="tl">Candle closes in</small><b id="secs">--</b><div class="bar"><i id="bar"></i></div></div>
     <div class="stats">
       <div class="pc"><span class="e">Even <span id="pe">--</span></span><span class="o">Odd <span id="po">--</span></span></div>
       <div class="split"><i class="e" id="se" style="width:50%;background:var(--even)"></i><i class="o" id="so" style="width:50%;background:var(--odd)"></i></div>
@@ -159,12 +160,12 @@ const EP=['wss://api.derivws.com/trading/v1/options/ws/public','wss://ws.derivws
 const $=s=>document.querySelector(s);
 const KEY='td.eo';
 const MAXT=6000;
-let cfg={mk:'1HZ100V',tm:20,sk:2,ct:50,wn:5,tp:'eo',sty:'trend'};
+let cfg={mk:'1HZ100V',tm:20,sk:2,ct:50,wn:5,tp:'eo',sty:'trend',at:'end'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));}catch(e){}};
 $('#mk').innerHTML=MARKETS.map(m=>'<option value="'+m[0]+'">'+m[1]+'</option>').join('');
 if(!MARKETS.some(m=>m[0]===cfg.mk))cfg.mk='1HZ100V';
-$('#mk').value=cfg.mk;$('#tm').value=String(cfg.tm);$('#sk').value=String(cfg.sk);$('#ct').value=String(cfg.ct);$('#wn').value=String(cfg.wn);$('#tp').value=cfg.tp;$('#sty').value=cfg.sty;
+$('#mk').value=cfg.mk;$('#tm').value=String(cfg.tm);$('#sk').value=String(cfg.sk);$('#ct').value=String(cfg.ct);$('#wn').value=String(cfg.wn);$('#tp').value=cfg.tp;$('#at').value=String(cfg.at);if(!$('#at').value){cfg.at='end';$('#at').value='end';}$('#sty').value=cfg.sty;
 if(!$('#tm').value){cfg.tm=20;$('#tm').value='20';}
 
 let offset=0,t0=0;const nowMs=()=>Date.now()+offset;
@@ -318,10 +319,15 @@ function rfCalc(){
     else A.rfWhy='No reversal signal yet ('+Math.round(pos*100)+'% of the channel)';
   }
 }
+function entryAt(){
+  if(cfg.at==='end')return null;
+  const a=+cfg.at;
+  return a+1>=cfg.tm?null:a; // candle too short for that second: use the end of the candle instead
+}
 function render(){
   $('#dot').className='dot'+(live&&digits.length?' live':'');
   const mkn=(MARKETS.find(m=>m[0]===cfg.mk)||[])[1]||cfg.mk;
-  $('#sum').textContent=mkn+' · '+(cfg.tp==='rf'?'Rise/Fall '+(cfg.sty==='trend'?'trend':'reversal'):cfg.tp==='ou'?'Over/Under':'Even/Odd')+' · '+$('#tm').selectedOptions[0].text+' · streak '+cfg.sk+' · last '+cfg.wn+'s';
+  $('#sum').textContent=mkn+' · '+(cfg.tp==='rf'?'Rise/Fall '+(cfg.sty==='trend'?'trend':'reversal'):cfg.tp==='ou'?'Over/Under':'Even/Odd')+' · '+$('#tm').selectedOptions[0].text+' · streak '+cfg.sk+' · '+(entryAt()===null?'end of candle':'second '+entryAt());
   const strip=digits.slice(-Math.max(8,Math.floor(($('#strip').clientWidth||300)/25)));
   $('#strip').innerHTML=strip.map(d=>'<span class="chip '+(d%2?'o':'e')+'">'+d+'</span>').join('');
   const s=stats();
@@ -366,9 +372,19 @@ function tick(){
   $('#bar').style.width=((1-left/T)*100)+'%';
   const s=stats();
   if(!s.n)return;
-  const win=secs<=cfg.wn;
+  const at=entryAt(),el=T-left;
+  let win,show=secs,lbl='Candle closes in';
+  if(at===null){win=secs<=cfg.wn;}
+  else{
+    win=el>=at&&el<at+cfg.wn;
+    if(el<at){lbl='Entry in';show=Math.ceil(at-el);}
+    else if(win){lbl='Entry window';show=Math.ceil(at+cfg.wn-el);}
+    else{lbl='Next candle in';}
+  }
+  $('#tl').textContent=lbl;
+  if(at!==null){$('#secs').textContent=show>=60?Math.floor(show/60)+':'+String(show%60).padStart(2,'0'):show+'s';}
   // entry point 1: timer
-  setRow('tim',win,win?'Window open · '+secs+'s left':'Opens in the last '+cfg.wn+'s of the candle');
+  setRow('tim',win,win?'Window open · '+show+'s left':(at===null?'Opens in the last '+cfg.wn+'s of the candle':'Entry at second '+at+' of each candle'));
   // entry point 2: two (or more) same
   const two=s.streak>=cfg.sk;
   setRow('two',two,two?s.streak+' '+s.type+' in a row':'No streak yet (needs '+cfg.sk+')');
@@ -401,14 +417,15 @@ function tick(){
   if(two)act.push(s.streak+' '+s.type);
   }
   const st=$('#status'),tm=$('#timer');
-  if(act.length&&win){st.className='status go';st.textContent='ENTRY WINDOW · '+act.join(' · ')+' · '+secs+'s left';tm.className='timer go';}
-  else if(act.length){st.className='status flag';st.textContent='Entry point showing: '+act.join(' · ')+'. Wait for the last '+cfg.wn+'s.';tm.className='timer';}
+  if(act.length&&win){st.className='status go';st.textContent='ENTRY WINDOW · '+act.join(' · ')+' · '+show+'s left';tm.className='timer go';}
+  else if(act.length){st.className='status flag';st.textContent='Entry point showing: '+act.join(' · ')+(at===null?'. Wait for the last '+cfg.wn+'s.':'. Wait for second '+at+' of the candle.');tm.className='timer';}
   else{st.className='status';st.textContent='Waiting for an entry point…';tm.className='timer';}
   if(!rf&&!ou&&B.entry!=='any'&&act.length)st.textContent+=' · Entry digit '+B.entry+' (last digit '+digits[digits.length-1]+')';
   botStep(win,s,retType);
 }
 $('#mk').onchange=e=>{cfg.mk=e.target.value;save();subscribe();};
 $('#tm').onchange=e=>{cfg.tm=+e.target.value;save();render();};
+$('#at').onchange=e=>{cfg.at=e.target.value;save();render();};
 $('#wn').onchange=e=>{cfg.wn=+e.target.value;save();render();};
 $('#sk').onchange=e=>{cfg.sk=+e.target.value;save();render();};
 $('#ct').onchange=e=>{cfg.ct=+e.target.value;save();render();};
